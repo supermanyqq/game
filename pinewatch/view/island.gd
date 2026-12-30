@@ -204,6 +204,7 @@ func _home():
 
 func _apart(p:Vector2,r:float) -> bool:
 	if absf(p.x-river)<.51+r: return false
+	if r>.24 and p.distance_to(path.exit_pos)<2.19+r: return false
 	for v in path.sites:
 		if v.distance_to(p)<.98+r: return false
 	for curve in path.lanes:
