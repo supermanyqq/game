@@ -1,6 +1,48 @@
 extends "res://ui/hud.gd"
 const Showcase=preload("res://ui/showcase.gd")
 var showcase:Showcase
+var variant_index:=0
+
+func refresh_model():
+	variant_index=0
+	if guide_tab>=2:
+		if showcase:
+			showcase.queue_free()
+			showcase=null
+		return
+	if not showcase:
+		showcase=Showcase.new()
+		add_child(showcase)
+	showcase.display(guide_tab,guide_id,variant_index,profile.options.detail)
+
+func guide_model(p:Vector2,w:float):
+	if not showcase: return
+	var enemy:=guide_tab==0
+	var hue:=Color(A.INK[guide_id] if enemy else A.COLOR[guide_id])
+	circle(p,72.,hue.darkened(.55),hue.lightened(.13),2.)
+	draw_arc(p,62.,0.,TAU,48,alpha(MILK,.21),2.,true)
+	var texture:=box(p,178.,178.)
+	draw_texture_rect(showcase.get_texture(),texture,false)
+	target("inspect",box(p,176.,153.))
+	var side:=w*.348
+	if enemy:
+		var action:=A.move_name(guide_id,showcase.attacks)
+		if showcase.charge>0.: action=showcase.performing
+		if action=="": action="动作"
+		var a:=p-CX*side
+		var b:=p+CX*side
+		button("turn",box(a-CY*4.,86.,52.),"转身",LAGOON,19)
+		text(a+CY*41.,"可拖动",16,FONT_SOFT,0)
+		button("demo",box(b-CY*4.,86.,52.),action,GOLD,19)
+		if showcase.charge>0.:
+			var span:=B.BOSS_CHARGE if A.is_boss(guide_id) else B.FOE_CHARGE
+			bar(box(b+CY*40.,82.,16.),showcase.charge/span,CORAL)
+		else: text(b+CY*41.,"看动作",16,FONT_SOFT,0)
+	else:
+		var options:=["一级","二级",A.BRANCH[guide_id][0],A.BRANCH[guide_id][1]]
+		for i in 4:
+			var at:=p+Vector2(-side if i<2 else side,-33. if i%2==0 else 31.)
+			button("variant:%d"%i,box(at,86.,49.),options[i],GOLD if variant_index==i else LAGOON,18)
 
 func equipment():
 	var w:=minf(R-L-48.,1040.)
@@ -168,14 +210,19 @@ func guide_screen():
 			flavor="%s  ·  基础生命 %d  ·  移速 %.2f"%[group,A.STATS[k][0],A.STATS[k][1]]
 			detail=A.FOE_HINTS[k]
 			note="首领突破，灯塔直接失守" if A.is_boss(k) else "漏过一只扣 %d 点生命"%A.STATS[k][3]
-			foe(Vector2(info,y+225.),k,68.)
+			guide_model(Vector2(info,y+215.),body.size.x)
 			for j in 2: button("page:%d"%j,center(x+(j-.5)*184,y+516.,167.,46.),"%02d  -  %02d"%[j*12+1,(j+1)*12],TEAL if guide_page==j else SLATE,19)
 		1:
+			var tier:=mini(variant_index+1,3)
+			var path:=maxi(-1,variant_index-2)
+			var cost:int=A.COST[k]
+			for i in tier-1: cost+=A.PRICE[k][i]
 			label=A.TOWERS[k]
-			flavor="造价 %d   ·   射程 %.1f   ·   %.2f 秒"%[A.COST[k],A.RANGE[k],A.DELAY[k]]
-			detail=A.TOWER_HINTS[k]
-			note="%s 或 %s"%A.BRANCH[k]
-			badge(Vector2(info,y+225.),k,61.)
+			if path>=0: label+="  ·  "+A.BRANCH[k][path]
+			flavor="总价 %d   ·   射程 %.2f   ·   %.2f 秒"%[cost,A.base_range(k,tier,path),A.base_interval(k,tier)]
+			detail=A.TOWER_HINTS[k] if path<0 else A.BRANCH_INFO[k][path]
+			note="三级分支   ·   %s 或 %s"%A.BRANCH[k] if path<0 else A.TRAITS[k][path]
+			guide_model(Vector2(info,y+215.),body.size.x)
 		2:
 			label=A.SPELL[k]
 			flavor="法力 %d   ·   冷却 %d 秒"%[A.COST_MP[k],A.CD[k]]

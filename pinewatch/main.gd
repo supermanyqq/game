@@ -33,10 +33,13 @@ func press(id:int,p:Vector2):
 
 func move(id:int,p:Vector2):
 	if touch_id!=id: return
+	var dx:=p.x-pos.x
 	pos=p
 	over=at(p)
 	if p.distance_to(origin)>16.: dragged=true
-	if not pop.is_empty(): return
+	if not pop.is_empty():
+		if dragged and pop=="guide" and last_press=="inspect" and showcase: showcase.turn(dx*.019)
+		return
 	if tool=="build":
 		build_info=int(over.get_slice(":",1)) if over.begins_with("build:") else -1
 	if tool=="bell":
@@ -59,6 +62,7 @@ func release(id:int,p:Vector2):
 	var is_drag:=dragged
 	var had_tip:=held_hint
 	touch_reset()
+	if first=="inspect" and is_drag: return
 	if pop=="" and tool=="magic" and aiming and (first.is_empty() or first.begins_with("spell:")):
 		if aim_valid: cast_at(aim_world)
 		else: end_tool()

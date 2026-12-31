@@ -56,11 +56,22 @@ func act(key:String):
 		"page":
 			guide_page=value
 			guide_id=value*12
+			refresh_model()
 		"tab":
 			guide_tab=value
 			guide_id=0
 			guide_page=0
-		"info": guide_id=value
+			refresh_model()
+		"info":
+			guide_id=value
+			refresh_model()
+		"variant":
+			variant_index=value
+			showcase.display(guide_tab,guide_id,value,profile.options.detail)
+		"inspect","demo":
+			if showcase: showcase.play_move()
+		"turn":
+			if showcase: showcase.turn(PI*.5)
 		"opt": change_option(key.get_slice(":",1))
 		"license": load_licence(value)
 		"lic_next","lic_prev": licence_page=posmod(licence_page+(1 if head=="lic_next" else -1),maxi(1,licence_pages.size()))

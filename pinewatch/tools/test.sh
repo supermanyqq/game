@@ -41,7 +41,8 @@ fi
 if "$visual"; then
     render_options=(--audio-driver Dummy --disable-vsync)
     run_check pixels "${render_options[@]}" --resolution 960x540 -s tests/baked.gd -- render
-    mkdir -p build/checks/bosses
+    mkdir -p build/checks/bosses build/checks/guide
+    run_check guide "${render_options[@]}" --resolution 1104x621 -s tests/guide.gd -- "$PWD/build/checks/guide" --baked
     run_check bosses "${render_options[@]}" --resolution 1280x720 -s tests/bosses.gd -- "$PWD/build/checks/bosses" --baked
     for size in 1280x720 1600x720 1024x768; do
         dir="$PWD/build/checks/$size"

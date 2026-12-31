@@ -71,6 +71,7 @@ func step(delta:float):
 	sound.soft=scene=="battle" and pop not in ["","results","gift"]
 	sound.update(delta)
 	if pop=="closet" and showcase: showcase.pose(wardrobe,now if profile.options.motion else 0.)
+	elif pop=="guide" and showcase: showcase.update(delta,profile.options.motion)
 	if touch_id!=-1:
 		held+=delta
 		if held>.42 and not held_hint and last_press.begins_with("spell:") and not dragged and tool=="":
@@ -228,11 +229,12 @@ func show_panel(key:String,push:=true):
 		guide_tab=0
 		guide_id=0
 		guide_page=0
+		refresh_model()
 	if pop=="licenses": load_licence(0)
 	queue_redraw()
 
 func close_panel():
-	if pop=="closet" and showcase:
+	if pop in ["closet","guide"] and showcase:
 		showcase.queue_free()
 		showcase=null
 	pop="" if stack.is_empty() else stack.pop_back()

@@ -185,13 +185,12 @@ func refresh():
 				t.linked=true
 				break
 		t.reach=range_of(t.kind,t.tier,t.branch)
-		t.delay=A.DELAY[t.kind]/((1.18 if 1 in boons else 1.)*(1.+0.08*(t.tier-1)))
+		t.delay=A.base_interval(t.kind,t.tier,1 in boons)
 		t.power=A.POWER[t.kind]*[1.0,1.76,2.88][t.tier-1]*(1.+talents[1]*0.04)
 		t.power*=(1.+0.18*t.forge)*(1.16 if 0 in boons else 1.)*(1.+resonance()*0.01 if t.linked else 1.)
 
 func range_of(kind:int,tier:=1,path:=-1) -> float:
-	var r:float=A.RANGE[kind]+(tier-1)*0.2
-	if kind==0 and path==0: r+=1.38
+	var r:=A.base_range(kind,tier,path)
 	if 2 in boons: r*=1.14
 	if kind==2 and mode==HEROIC and level<4: r*=1.2
 	return r
@@ -499,21 +498,8 @@ func _advance_enemy(e:Dictionary):
 		e.skill-=STEP
 		if e.skill<=0:
 			e.skill=999.
-			match e.kind:
-				5: _warning(e,"治疗")
-				7: _warning(e,"召唤")
-				8: _warning(e,"震地")
-				9: _warning(e,"夜袭")
-				11: _warning(e,"鼓舞")
-				13: _warning(e,"冲锋")
-				14: _warning(e,"冰封")
-				15: _warning(e,"钻地")
-				18: _warning(e,"镜像")
-				19: _warning(e,"风帆")
-				20: _warning(e,"庇护")
-				21: _warning(e,"传送")
-				22: _warning(e,"喷火")
-				23: _warning(e,"夜袭" if e.act_n%2==0 else "震地")
+			var act:=A.move_name(e.kind,e.act_n)
+			if not act.is_empty(): _warning(e,act)
 	var sp:float=e.speed
 	if e.kind==17 and e.enraged: sp*=1.94
 	if mode==HEROIC and level<4 and e.left>trail.lengths[e.lane]*0.5: sp*=1.2
