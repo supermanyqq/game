@@ -36,6 +36,7 @@ if "$full" || "$visual"; then
 fi
 if "$full"; then
     run_check campaign --headless -s tests/campaign.gd -- full
+    run_check drills --headless -s tests/drills.gd
 fi
 if "$visual"; then
     render_options=(--audio-driver Dummy --disable-vsync)

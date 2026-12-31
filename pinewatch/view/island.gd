@@ -39,14 +39,13 @@ var matrices:={}
 var busy:=[]
 var baked:=false
 var leaf_cloud:MultiMeshInstance3D
-var lod:=true
+var accents:Array[MultiMeshInstance3D]=[]
 
 func pos(p:Vector2,y:=0.) -> Vector3:
 	return Vector3(p.x,y,p.y)
 
 func setup(t:Trails,quality:=true):
 	path=t
-	lod=quality
 	biome=t.level/4
 	river=STREAM[t.level]
 	if river<15:
@@ -59,6 +58,7 @@ func setup(t:Trails,quality:=true):
 	if not baked: _generate()
 	_batch()
 	_weather()
+	set_detail(quality)
 
 func _mount() -> bool:
 	var filename:=S.BAKED_DIR+"island%d.scn"%path.level
@@ -378,7 +378,9 @@ func _batch():
 		for j in mm.instance_count: mm.set_instance_transform(j,matrices[key][j])
 		var obj:=MultiMeshInstance3D.new()
 		obj.multimesh=mm
-		if key in ["grass","grit","tiny"]: obj.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if key in ["grass","grit","tiny"]:
+			obj.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			accents.append(obj)
 		add_child(obj)
 
 func _landmark(p:Vector2):
@@ -431,6 +433,11 @@ func _weather():
 	leaf_cloud.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(leaf_cloud)
 
+func set_detail(enabled:bool):
+	for obj in accents: obj.visible=enabled
+	var mm:=leaf_cloud.multimesh
+	mm.visible_instance_count=mm.instance_count if enabled else mm.instance_count/3
+
 func update(dt:float,moving:bool):
 	if moving: time+=dt
 	var t:=time
@@ -448,7 +455,7 @@ func update(dt:float,moving:bool):
 	leaf_cloud.visible=moving
 	if not moving: return
 	var mm:=leaf_cloud.multimesh
-	for i in mm.instance_count:
+	for i in mm.visible_instance_count:
 		var u:=float(i)
 		var h:=fposmod(8.+u*1.553-t*(.63+fmod(u,5.)*.073),7.)
 		var x:=fposmod(u*9.423+t*.636+sin(u*18.59+t*1.242)*.31,23.)-11.5

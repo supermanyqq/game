@@ -9,6 +9,10 @@ var licence_page:=0
 var licence_pages:=[]
 var result_delay:=0.
 var forecast_detail:=-1
+var intel_wave:=-1
+var intel_groups:=[]
+var gate_times:=[]
+var last_arrival:=0.
 
 func settings_screen():
 	var r:=modal_start("设置",803.,534.)
@@ -25,7 +29,7 @@ func settings_screen():
 		circle(p+CX*(116. if on else 72.),17.,MILK if on else SMOKE,INK,2.)
 		text(p+CX*(78. if on else 110.),"开" if on else "关",17,MILK,2)
 	button("licenses",center(mx+178.,top+352.,326.,61.),"开源许可",SLATE,21,"book")
-	text(Vector2(mx,top+425.),"关闭精细画面可减少阴影与特效。该选项下局生效。",19,FONT_SOFT)
+	text(Vector2(mx,top+425.),"关闭精细画面可减少阴影与特效，帧率上限降至 30。",19,FONT_SOFT)
 	button("back",center(mx,top+478.,265.,56.),"完成",GOLD,23,"check")
 
 func load_licence(index:int):
@@ -79,6 +83,7 @@ func confirm_screen():
 		"confirm_restart":
 			title="重新挑战"
 			note="会从第一波重新开始，当前这局的进度会被替换。"
+			if game.final_drill: note="重新载入末波和预设防线，本次演练的布置会被替换。"
 			label="重新开始"
 		"confirm_sell":
 			var t:Dictionary=game.towers[site]
@@ -109,23 +114,35 @@ func confirm_screen():
 
 func wave_forecast():
 	var w:=minf(1078.,R-L-63.)
-	var r:=modal_start("第 %d 波   ·   %s"%[forecast_wave,Waves.RHYTHM[Waves.cycle(level,forecast_wave)]],w,564.)
+	var r:=modal_start("第 %d 波   ·   %s"%[intel_wave,Waves.RHYTHM[Waves.cycle(level,intel_wave)]],w,564.)
 	var top:=r.position.y
 	var x:=r.position.x+32.
-	var active:=game.phase==B.LIVE
-	text(Vector2(mx,top+71.),"本波完整编队   ·   金星标出精英，点头像查看克制方法" if active else "下波编队   ·   金星标出精英，点头像查看克制方法",20,FONT_SOFT)
-	var height:=minf(104.,409./forecast.size())
-	var sy:=top+305.-height*forecast.size()*.5+height*.5
+	var ahead:=intel_wave>forecast_wave
+	var active:=game.phase==B.LIVE and not ahead
 	var ww:=w*.645
-	for i in forecast.size():
+	var tip:="本波完整编队" if active else "来袭编队"
+	text(Vector2(x+ww*.5,top+70.),tip+"   ·   金星标出精英，点头像查看克制方法",20,FONT_SOFT)
+	if ahead or game.total==0 or forecast_wave<game.total:
+		button("flipwave",center(r.end.x-w*.166,top+73.,w*.204,48.),"返回本波" if ahead else "预览下一波",LAGOON,20,"swap")
+	else:
+		text(Vector2(r.end.x-w*.166,top+72.),"最后一波",21,GOLD)
+	var height:=minf(104.,409./intel_groups.size())
+	var sy:=top+305.-height*intel_groups.size()*.5+height*.5
+	for i in intel_groups.size():
 		var y:=sy+height*i
 		var tint:=Color(A.COLOURS[i])
-		var group:Dictionary=forecast[i]
+		var group:Dictionary=intel_groups[i]
 		var rect:=Rect2(x,y-height*.46,ww,height*.91)
 		plate(rect,TRACK,17,tint if forecast_pick==i else SLATE,2)
-		circle(Vector2(x+39.,y),21.,tint,INK,2.)
-		digits(Vector2(x+39.,y),str(i+1),28,INK,0)
-		var gap:=minf(90.,(ww-85.)/group.size())
+		var portal:=Vector2(x+42.,y-13.)
+		circle(portal,20.,tint,INK,2.)
+		digits(portal,str(i+1),27,INK,0)
+		var amount:=0
+		for enemy_count in group.values(): amount+=enemy_count[0]
+		var note:="待发 %d"%gate_counts[i] if active else "共 %d"%amount
+		text(portal+CY*37.,note,17,tint,1,INK,78.)
+		arrival_line(i,Vector2(x+ww-107.,y),tint,active)
+		var gap:=minf(90.,(ww-290.)/group.size())
 		var j:=0
 		for id in group:
 			var q:=Vector2(x+76.+gap*(j+.5),y)
@@ -146,6 +163,33 @@ func wave_forecast():
 		text(p+CY*106.,A.FOES[k],25,GOLD)
 		paragraph(box(p+CY*182.,w*.239,100.),A.FOE_HINTS[k],20)
 	button("back",center(p.x,top+497.,w*.249,57.),"了解",GOLD,24,"check")
+
+# Rows share the same clock, so staggered groups line up across entrances.
+func arrival_line(gate:int,p:Vector2,tint:Color,active:bool):
+	var line:Array=gate_times[gate]
+	if line.is_empty(): return
+	var elapsed:=game.clock if active else 0.
+	var a:=p+Vector2(-81,14)
+	var b:=p+Vector2(81,14)
+	draw_line(p+Vector2(-96,-29),p+Vector2(-96,29),SLATE,2.)
+	draw_line(a,b,SLATE,4.,true)
+	var label:="%.1f - %.1f 秒"%[line[0].at,line.back().at]
+	if active: label="已全部出发"
+	var pending:=false
+	for unit in line:
+		var mark:=a.lerp(b,unit.at/last_arrival)
+		var passed:bool=unit.at<=elapsed
+		var chief:=A.is_boss(unit.kind)
+		if not passed and active and not pending:
+			label="%.1f 秒后 · %s"%[unit.at-elapsed,A.FOES[unit.kind]]
+			pending=true
+		var dot:Color=SLATE if passed else (GOLD if unit.elite or chief else tint)
+		if chief: glint(mark,13.,dot)
+		else: draw_circle(mark,5.4 if unit.elite else 3.9,dot)
+	if active and elapsed<=last_arrival:
+		var cursor:=a.lerp(b,elapsed/last_arrival)
+		draw_line(cursor-CY*9.,cursor+CY*9.,MILK,2.8,true)
+	text(p-CY*16.,label,18,PALE if pending else FONT_SOFT,1,INK,176.)
 
 func gift_screen():
 	var w:=minf(1030.,R-L-70.)
@@ -216,7 +260,7 @@ func results():
 	var desc:="%s   ·   %s   ·   %s"%[A.name_at(level),A.MODE[mode],A.PACTS[pact]]
 	text(Vector2(mx,y+211.),desc,23,PALE)
 	well(center(mx,y+284.,750.,92.))
-	var values:=[str(game.completed),str(game.kills),str(game.casts),str(game.counters),"%02d:%02d"%[int(game.elapsed)/60,int(game.elapsed)%60]]
+	var values:=[str(game.waves_defended()),str(game.kills),str(game.casts),str(game.counters),"%02d:%02d"%[int(game.elapsed)/60,int(game.elapsed)%60]]
 	for j in 5:
 		var x:=mx+(j-2)*142.
 		digits(Vector2(x,y+267.),values[j],29)

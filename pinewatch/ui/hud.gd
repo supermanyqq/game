@@ -96,10 +96,16 @@ func gates():
 		var c:=Color(A.COLOURS[i])
 		var prep:=game.phase==B.PREP
 		var sz:=19. if prep else 14.
+		if not prep and i<gate_counts.size():
+			if gate_counts[i]>0:
+				var part:=gate_counts[i]/float(maxi(1,gate_totals[i]))
+				draw_arc(p,sz+5.,0.,TAU,28,INK,6.,true)
+				draw_arc(p,sz+5.,-PI*.5,-PI*.5+part*TAU,28,c,3.,true)
+			else: c=c.lerp(SMOKE,.73)
 		circle(p,sz,c,INK,3.)
 		digits(p,str(i+1),roundi(sz*1.4),INK,0)
+		target("forecast:%d"%i,box(p+CY*12.,65,74))
 		if prep:
-			target("forecast:%d"%i,box(p+CY*17.,61,89))
 			draw_colored_polygon(PackedVector2Array([p+Vector2(-7,16),p+Vector2(7,16),p+Vector2(0,24)]),c)
 
 func bell_point() -> Vector2:
@@ -239,7 +245,7 @@ func header():
 	text(Vector2(start+101.,top-2.),wave,23,MILK,3,INK,146.)
 	draw_line(Vector2(start+186,top-16),Vector2(start+186,top+16),SLATE,2.)
 	if game.phase==B.PREP:
-		var ids:=forecast_kinds()
+		var ids:=forecast_kinds(forecast)
 		var shown:=mini(3,ids.size())
 		var from:=start+220.
 		for i in shown:
@@ -264,9 +270,9 @@ func header():
 	button("speed",center(R-138,top-1.,91,54),str(speed)+"×",GOLD if speed>1 else TEAL,26)
 	round_button("guide",Vector2(R-230,top),"book",28.,TEAL)
 
-func forecast_kinds() -> Array:
+func forecast_kinds(groups:Array) -> Array:
 	var ids:=[]
-	for group in forecast:
+	for group in groups:
 		for key in group:
 			if key not in ids:
 				if A.is_boss(key): ids.push_front(key)

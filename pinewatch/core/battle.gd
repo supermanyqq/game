@@ -21,6 +21,7 @@ var wave:=0
 var total:int
 var phase:=PREP
 var completed:=0
+var final_drill:=false
 var health:int
 var maximum:int
 var shield:=0
@@ -82,6 +83,9 @@ func live() -> bool:
 
 func stars() -> int:
 	return 0 if phase!=WIN else (3 if health==maximum else (2 if health*2>=maximum else 1))
+
+func waves_defended() -> int:
+	return int(phase==WIN) if final_drill else completed
 
 func left() -> int:
 	return queue.size()+mobs.size()

@@ -73,6 +73,9 @@ var build_info:=-1
 var forecast:=[]
 var forecast_wave:=-1
 var forecast_pick:=-1
+var gate_counts:=PackedInt32Array()
+var gate_totals:=PackedInt32Array()
+var queue_size:=-1
 var now:=0.
 var scene_age:=0.
 var pop_age:=0.
@@ -97,16 +100,27 @@ var my:=360.
 var styles:={}
 var widths:={}
 var test_insets:=Vector4.ZERO
+var last_insets:=Vector4.ZERO
+var safe_size:=Vector2.ZERO
+var refresh_insets:=0
 
 func layout():
 	W=size.x
 	H=size.y
 	var insets:=test_insets
-	if OS.get_name()=="Android":
-		var box:=DisplayServer.get_display_safe_area()
-		var display:=DisplayServer.screen_get_size()
-		if box.has_area() and display.x>=display.y:
-			insets=Vector4(box.position.x*W/display.x,box.position.y*H/display.y,(display.x-box.end.x)*W/display.x,(display.y-box.end.y)*H/display.y)
+	if OS.has_feature("android"):
+		# Avoid repeated JNI round trips while the viewport is unchanged.
+		# Check periodically too, since rotating 180° can swap notch insets.
+		var ms:=Time.get_ticks_msec()
+		if safe_size!=size or ms>=refresh_insets:
+			refresh_insets=ms+500
+			safe_size=size
+			var bounds:=DisplayServer.get_display_safe_area()
+			var display:=DisplayServer.screen_get_size()
+			if bounds.has_area() and display.x>=display.y:
+				last_insets=Vector4(bounds.position.x*W/display.x,bounds.position.y*H/display.y,
+					(display.x-bounds.end.x)*W/display.x,(display.y-bounds.end.y)*H/display.y)
+		insets=last_insets
 	L=clampf(insets.x,0.,W*.13)
 	R=W-clampf(insets.z,0.,W*.13)
 	T=clampf(insets.y,0.,H*.1)

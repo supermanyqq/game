@@ -35,6 +35,8 @@ func act(key:String):
 			else: toast("战役通关后解锁本关英雄与无尽",false)
 		"pact": pact=value
 		"enter": begin()
+		"drill":
+			if mode==B.PRACTICE and pop=="mission": start_fresh(true)
 		"talents","medals","guide","settings","closet","licenses","pause","boons": show_panel(head)
 		"talent":
 			if profile.invest(value): sound.play("okay")
@@ -95,9 +97,10 @@ func act(key:String):
 			go_map()
 			open_mission(id,B.STORY,pact)
 		"restart": show_panel("confirm_restart")
-		"again": start_fresh()
+		"again": start_fresh(game.final_drill)
 		"yes": confirm()
 		"forecast": open_forecast(value if key.contains(":") else -1)
+		"flipwave": browse_wave(intel_wave==forecast_wave)
 		"intel": forecast_detail=value
 		"gift":
 			if game.pick(value):
@@ -136,6 +139,7 @@ func change_option(id:String):
 	profile.options[id]=not profile.options[id]
 	profile.save()
 	if id=="vibrate": sound.vibration()
+	if id=="detail": apply_detail()
 	if id=="motion" and board:
 		board.motion=profile.options.motion
 		fx.motion=board.motion
@@ -156,7 +160,8 @@ func confirm():
 		"confirm_quit":
 			sound.stop_all()
 			get_tree().quit()
-		"confirm_start","confirm_restart": start_fresh()
+		"confirm_start": start_fresh()
+		"confirm_restart": start_fresh(game.final_drill)
 		"confirm_leave": go_map()
 		"confirm_refund":
 			profile.refund()

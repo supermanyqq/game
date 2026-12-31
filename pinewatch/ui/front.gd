@@ -194,7 +194,7 @@ func mission():
 	var note:String=A.MOD_HELP[mode]
 	if mode==1: note=A.TRIALS[level/4][0]+" · "+A.TRIALS[level/4][1]
 	if A.supply(level,mode,pact)>0: note+="，补给 +%d 金"%A.supply(level,mode,pact)
-	if mode==3: note="额外 600 金币，不记录星级与进度"
+	if mode==B.PRACTICE: note="全程多 600 金币，末波自带防线。均不计进度。"
 	paragraph(center(y,t+160,a,55),note,20,FONT_SOFT)
 	for i in 3:
 		button("pact:%d"%i,center(y+a/3.*(i-1),t+224,a/3.-8,52),A.PACTS[i],[MINT,HONEY,CORAL][i] if i==pact else SLATE,22)
@@ -204,5 +204,9 @@ func mission():
 	target("equip",box_hand)
 	for i in 4: badge(Vector2(y-a*.41+i*a*.18,t+362),profile.hand[i]+6,a*.076)
 	text(Vector2(y+a*.351,t+362),"换术法",21,SKY,0,INK,a*.232)
-	var label:="开始演练" if mode==B.PRACTICE else "出发"
-	button("enter",center(y,t+494,a-16.,76.),label if open else "本关尚未解锁",GOLD,31,"play" if open else "lock",open)
+	if mode==B.PRACTICE:
+		button("enter",center(y-a*.25,t+494,a*.47,76.),"全程演练",LAGOON,24,"play")
+		var boss:=Waves.boss_for(level,A.WAVES[level],B.PRACTICE)
+		button("drill",center(y+a*.25,t+494,a*.47,76.),"首领演练" if boss>=0 else "末波演练",GOLD,24,"cup")
+	else:
+		button("enter",center(y,t+494,a-16.,76.),"出发" if open else "本关尚未解锁",GOLD,31,"play" if open else "lock",open)

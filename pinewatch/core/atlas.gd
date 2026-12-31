@@ -134,6 +134,7 @@ static func is_boss(kind:int) -> bool:
 
 
 static func recommend(level:int,mode:int,pact:int) -> int:
+	if mode==3 and level==15 and pact>0: return 2
 	if mode==1 and pact==2:
 		if level in [8,9]: return 2
 		if level==11: return 3

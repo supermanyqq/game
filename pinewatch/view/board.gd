@@ -52,6 +52,11 @@ func setup(b:B,quality:=true,dress:=0,animate:=true):
 	island.setup(b.trail,quality)
 	island.update(.01,animate)
 
+func set_detail(enabled:bool):
+	detail=enabled
+	light.shadow_enabled=enabled
+	island.set_detail(enabled)
+
 func resize():
 	var size:=get_viewport().get_visible_rect().size
 	camera.size=maxf(12.73,22.93*size.y/size.x)

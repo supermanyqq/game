@@ -1,6 +1,7 @@
 ## Coordinates scene, profile, presentation and the fixed-step simulation.
 extends "res://ui/panels.gd"
 const Audio=preload("res://audio/director.gd")
+const Drills=preload("res://core/drills.gd")
 var sound:=Audio.new()
 var debt:=0.
 var visual_time:=0.
@@ -24,11 +25,20 @@ func _ready():
 	add_child(sound)
 	sound.setup(profile.options)
 	sound.song("home")
+	apply_detail()
 	layout()
 	chapter=profile.frontier()/4
 	if OS.get_name()=="Android":
 		DisplayServer.screen_set_orientation(DisplayServer.SCREEN_SENSOR_LANDSCAPE)
 	queue_redraw()
+
+func apply_detail():
+	var detail:bool=profile.options.detail
+	get_viewport().msaa_3d=Viewport.MSAA_2X if detail else Viewport.MSAA_DISABLED
+	if OS.has_feature("android"): Engine.max_fps=60 if detail else 30
+	if board:
+		board.set_detail(detail)
+		fx.detail=detail
 
 func _draw():
 	layout()
@@ -103,6 +113,7 @@ func simulate(delta:float):
 	streak_time-=dt
 	if streak_time<=0: streak_count=0
 	if forecast_stale and game.live(): refresh_forecast()
+	if game.phase==B.LIVE and queue_size!=game.queue.size(): refresh_gate_counts()
 	var desired:="patrol"
 	if game.phase in [B.WIN,B.LOSE]: desired=""
 	elif not game.lead_boss().is_empty(): desired="siege"
@@ -158,18 +169,44 @@ func toast(label:String,positive:=true,duration:=1.77):
 	queue_redraw()
 
 func refresh_forecast():
-	forecast_wave=game.wave+(1 if game.phase==B.PREP else 0)
+	forecast_wave=game.wave+(1 if game.phase in [B.PREP,B.GIFT] else 0)
 	forecast=Waves.summary(game.trail,forecast_wave,game.mode,game.pact)
+	gate_totals.resize(forecast.size())
+	gate_totals.fill(0)
+	for i in forecast.size():
+		for amount in forecast[i].values(): gate_totals[i]+=amount[0]
+	refresh_gate_counts()
 	forecast_stale=false
+
+# Only scheduled reinforcements count. Children, illusions and summons
+# appear on the field without consuming a slot in their parent's portal.
+func refresh_gate_counts():
+	queue_size=game.queue.size()
+	gate_counts.resize(forecast.size())
+	gate_counts.fill(0)
+	for entry in game.queue: gate_counts[entry.gate]+=1
 
 func open_forecast(gate:=-1):
 	if forecast_stale: refresh_forecast()
 	forecast_pick=gate
-	var ids:=forecast_kinds()
-	forecast_detail=ids[0] if not ids.is_empty() else -1
-	if gate>=0 and gate<forecast.size() and forecast[gate].size()>0:
-		forecast_detail=forecast[gate].keys()[0]
+	browse_wave(false)
 	show_panel("forecast")
+
+func browse_wave(ahead:bool):
+	if ahead and game.total>0 and forecast_wave>=game.total: return
+	intel_wave=forecast_wave+int(ahead)
+	intel_groups=Waves.summary(game.trail,intel_wave,game.mode,game.pact) if ahead else forecast
+	gate_times.clear()
+	for i in intel_groups.size(): gate_times.append([])
+	last_arrival=1.
+	for e in Waves.formation(game.trail,intel_wave,game.mode,game.pact):
+		gate_times[e.gate].append(e)
+		last_arrival=maxf(last_arrival,e.at)
+	var ids:=forecast_kinds(intel_groups)
+	forecast_detail=ids[0] if not ids.is_empty() else -1
+	if forecast_pick>=0 and forecast_pick<intel_groups.size() and not intel_groups[forecast_pick].is_empty():
+		forecast_detail=intel_groups[forecast_pick].keys()[0]
+	queue_redraw()
 
 func show_panel(key:String,push:=true):
 	if not push:
@@ -249,9 +286,12 @@ func begin():
 		show_panel("confirm_start")
 	else: start_fresh()
 
-func start_fresh():
+func start_fresh(final_wave:=false):
 	var passives:Array=profile.talents if mode!=B.PRACTICE else [0,0,0,0]
 	var b:=B.new(level,mode,pact,passives,profile.hand,seed_rng.randi())
+	if final_wave and not Drills.prepare(b):
+		toast("这份演练阵容暂不可用",false)
+		return
 	if mode!=B.PRACTICE: profile.attempts+=1
 	enter_board(b)
 	profile.remember(b)
@@ -290,7 +330,8 @@ func enter_board(b:B):
 	refresh_forecast()
 	if game.phase==B.GIFT: show_panel("gift",false)
 	sound.song("patrol")
-	if mode==B.PRACTICE: toast("自由演练   ·   额外 600 金币   ·   不计入进度",true,2.)
+	if b.final_drill: toast("末波演练   ·   备战时可全额拆改预设防线",true,2.6)
+	elif mode==B.PRACTICE: toast("自由演练   ·   额外 600 金币   ·   不计入进度",true,2.)
 
 func remove_board():
 	if fx:
@@ -302,7 +343,8 @@ func remove_board():
 		board.queue_free()
 		board=null
 	game=null
-	forecast.clear()
+	forecast=[]
+	intel_groups=[]
 	forecast_stale=true
 
 func end_tool():
