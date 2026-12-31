@@ -262,6 +262,11 @@ func _zone(z:Dictionary):
 	var a:=minf(1.,minf(t*5.,z.ttl*2.6))
 	if z.kind==9:
 		var center:=c-Vector2(0,14.*k)
+		if z.tuned:
+			center+=Vector2.UP*(37.+4.*sin(t*6.))*k
+			draw_line(c,center,_a(BLUE,.71),2.*k,true)
+			for j in 3:
+				_disk(center+Vector2.DOWN*(j*11.)*k,(33.-j*6.)*k,_a(BLUE,.9),3.,j+t*5.,4.8,.35)
 		_disk(c,21.*k,Color("50203866"))
 		for i in [0,1]:
 			_disk(c,(16.+fposmod(t*37.+i*13.,26.))*k,_a(AMBER,.5),1.7)
@@ -274,6 +279,10 @@ func _zone(z:Dictionary):
 		_spark(center+Vector2(6,-22)*k,k*(9.+sin(now*15.)*4.),Color("fffa95"),t)
 		return
 	var color:=FIRE if z.kind==10 else Color(A.ELEMENT[z.kind])
+	if z.tuned and z.kind==8:
+		for j in 12:
+			var dir:=Vector2.from_angle(j*TAU/12.)*ETA
+			_leaf(c+dir*r*.77,dir*k*(21.+sin(j+t*6.)*5.),GRASS)
 	_disk(c,r,_a(color,.126*a))
 	_disk(c,r,_a(color,.71*a),2.)
 	for i in 4:
@@ -470,8 +479,24 @@ func _effect(e:Dictionary,t:float,seed:int):
 		"heal":
 			var q:=p-Vector2(0,24.+49.*t)*k
 			for v in [Vector2.UP,Vector2.RIGHT]: draw_line(q-v*k*8.,q+v*k*8.,_a(GRASS,u),k*5.,true)
-		"shatter","break","armor","combo","counter","leak":
-			var text:String={"shatter":"破盾","break":"打断","armor":"重铸","combo":"碎冰！","counter":"破招！","leak":"-%d"%e.get("value",0)}[e.type]
+		"combo":
+			var shade:=Color(A.ELEMENT[A.CHAINS[e.kind][0]])
+			var q:=p-Vector2.DOWN*23.*k
+			if e.kind==5:
+				q=get_viewport_rect().size*.5
+				_spark(q,43.*k*u,AMBER,-t*PI)
+			else:
+				_disk(p,e.r*unit*(1.-u*u*u),_a(shade,u),4.*u)
+			if e.kind==2 and t<.36:
+				for j in 5:
+					var d:=Vector2.from_angle(TAU*j/5.+seed)*ETA
+					_bolt(p,p+d*unit*e.r,GRASS,4.,t/.36,seed+j)
+			_spray(q,115.*k,shade,t,seed,14)
+			var msg:String=A.CHAINS[e.kind][1]+"！"
+			if e.kind==5: msg+="  冷却 -6 秒"
+			_word(q-Vector2.DOWN*(25.+52.*(1.-u*u))*k,msg,AMBER,minf(1.,u*3.),26)
+		"shatter","break","armor","counter","leak":
+			var text:String={"shatter":"破盾","break":"打断","armor":"重铸","counter":"破招！","leak":"-%d"%e.get("value",0)}[e.type]
 			var c:=RED if e.type=="leak" else (BLUE if e.type in ["shatter","armor"] else AMBER)
 			var big:bool=e.type in ["leak","counter"]
 			if e.type=="counter" and motion and t<.54:

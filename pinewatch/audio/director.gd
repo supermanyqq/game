@@ -121,6 +121,7 @@ func event(e:Dictionary):
 		"bell": play("bell",-14.)
 		"wave": play("go",-13.)
 		"spell": play(SPELL[e.id],-11.,.035)
+		"combo": play("okay",-16.,.2,true)
 		"stomp": play("wood",-16.,.178,true)
 		"boss": play("boss",-8.)
 		"bless","clear": play("clear",-13.)

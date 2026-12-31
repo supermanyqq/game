@@ -212,6 +212,9 @@ func reticle():
 		glint(q,14. if special else 8.,INK)
 		glint(q,11. if special else 6.,GOLD if special else c)
 	var caption:="将打断首领" if parry else "范围内 %d 名敌人"%count
+	if not parry and game.chain_available(aim,aim_world):
+		caption="可连携  ·  "+A.CHAINS[aim][1]
+		c=GOLD
 	if aim==2 and count==0: caption="圈内没有目标"
 	var label_p:=Vector2(clampf(p.x,L+99.,R-99.),maxf(T+104.,p.y-93.))
 	if label_p.y>p.y-53.: label_p.y=p.y+82.
@@ -327,6 +330,11 @@ func action_bar():
 		if ready and game.mana>=96.:
 			draw_arc(p,rad+4.,now+i,now+i+1.43,15,alpha(SKY,.84),3.,true)
 		_cooldown(p,rad,game.cd[id],game.cooldown(id))
+		if ready and game.chain_available(id):
+			var title:=p-CY*(rad-2.)
+			draw_arc(p,rad+4.,0.,TAU,36,GOLD,3.,true)
+			plate(box(title,62.,28.),Color("66223c"),13,GOLD,2)
+			text(title,A.CHAINS[id][1],18,PALE,2)
 		var cost:=p+Vector2(26,33)
 		plate(box(cost,57.,29.),NIGHT,14,SLATE,2)
 		drop(cost-CX*15.,9.7)
@@ -344,7 +352,7 @@ func action_bar():
 		if next_timer>0.:
 			button("autooff",start_box,"取消  %d"%ceili(next_timer),AQUA,27,"pause")
 		else:
-			button("wave",start_box,"开战" if game.wave==0 else "下一波",GOLD,31,"play",not game.towers.is_empty())
+			button("wave",start_box,"开战" if game.wave==0 or game.final_drill else "下一波",GOLD,31,"play",not game.towers.is_empty())
 	elif game.can_rush():
 		button("wave",start_box,"抢开  +%d"%game.rush_gold(),GOLD,26,"play")
 	else:
@@ -450,6 +458,9 @@ func task_tray():
 	badge(q-CX*318.,-1 if move else aim+6,41.)
 	var label:String="队长换防" if move else A.SPELL[aim]
 	var hint:="点一座塔，栗栗将赶去支援并解除冰封" if move else "点战场施放，或拖动选区后松手"
+	if not move and game.chain_available(aim):
+		label+="  ·  "+A.CHAINS[aim][1]
+		hint=A.CHAINS[aim][2]
 	text(q+Vector2(-78,-19),label,25,GOLD)
 	text(q+Vector2(-78,19),hint,19,CREAM,0,INK,422.)
 	var cancel:=center(mx+268.,q.y-3.,176.,70.)

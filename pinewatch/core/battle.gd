@@ -13,6 +13,7 @@ const FOE_CHARGE:=1.12
 const STAGGER:=2.35
 const SLAM_RADIUS:=3.29
 const EXPOSE_DAMAGE:=1.27
+const SURGE_RADIUS:=1.85
 const CAP_RADIUS:=3.55
 const SWITCH_TIME:=6.0
 var rng:=RandomNumberGenerator.new()
@@ -583,6 +584,8 @@ func _find(site:int,t:Dictionary,skip:=-1) -> Dictionary:
 
 func _arc(start:Vector2,e:Dictionary,n:int,damage:float,site:int,spell:bool):
 	var already:={}
+	var surge:=Vector2.INF
+	var peak:=damage
 	var from:=start
 	var target:=e
 	for i in n:
@@ -591,6 +594,7 @@ func _arc(start:Vector2,e:Dictionary,n:int,damage:float,site:int,spell:bool):
 		var p:Vector2=target.p
 		emit("arc",from,{"to":p,"spell":spell,"first":i==0,"id":target.id,"site":site})
 		if spell:
+			if not surge.is_finite() and target.poison>0.: surge=p
 			if target.shield>0:
 				target.shield=0.
 				emit("shatter",p,{"id":target.id})
@@ -606,6 +610,12 @@ func _arc(start:Vector2,e:Dictionary,n:int,damage:float,site:int,spell:bool):
 			if d<reach:
 				target=candidate
 				reach=d
+
+	# Resolve after the chain, once per cast even in a cloud of poisoned foes.
+	if surge.is_finite():
+		for foe in _around(surge,SURGE_RADIUS):
+			_hurt(foe,peak*.30,STORM)
+		_chain(2,surge,SURGE_RADIUS)
 
 func _shoot(site:int,e:Dictionary,kind:int,path:int,power:float):
 	var origin:=place(site)
@@ -682,10 +692,12 @@ func _land(s:Dictionary):
 			if branch==0: _zone(10,p,1.42,2.6,power*0.23,i)
 			emit("blast",p,{"r":r,"kind":1})
 		6:
+			var shattered:=false
 			for e in _around(p,radius(0)):
-				var combo:bool=e.frozen>0
-				if combo: emit("combo",e.p)
-				_hurt(e,power*(1.52 if combo else 1.),MAGIC)
+				var frozen:bool=e.frozen>0
+				shattered=shattered or frozen
+				_hurt(e,power*(1.52 if frozen else 1.),MAGIC)
+			if shattered: _chain(0,p,radius(0))
 			_zone(10,p,radius(0)*0.9,2.2,power*0.14)
 			emit("blast",p,{"r":radius(0),"kind":6})
 		0,7:
@@ -710,7 +722,7 @@ func _land(s:Dictionary):
 			emit("toxin",p,{"r":1.57 if branch==0 else 0.68})
 
 func _zone(kind:int,p:Vector2,r:float,duration:float,power:float,site:=-1):
-	var z:={"kind":kind,"p":p,"r":r,"full":duration,"ttl":duration,"power":power,"site":site,"age":0.,"n":0,"wait":0.}
+	var z:={"kind":kind,"p":p,"r":r,"full":duration,"ttl":duration,"power":power,"site":site,"age":0.,"n":0,"wait":0.,"tuned":false}
 	zones.append(z)
 	emit("zone",p,{"kind":kind,"r":r})
 
@@ -741,21 +753,40 @@ func _zone_tick(z:Dictionary):
 			z.wait=1.48
 			for e in targets:
 				_push(e,0.62)
-				_stop(e,0.55)
-				_hurt(e,z.power,PHYSICAL)
+				_stop(e,1.1 if z.tuned else .55)
+				_hurt(e,z.power*(1.25 if z.tuned else 1.),PHYSICAL)
 			emit("stomp",z.p,{"r":z.r})
 		9:
 			z.wait=0.
 			for e in targets:
-				if not e.flying and e.p.distance_to(z.p)<0.86:
+				if (z.tuned or not e.flying) and e.p.distance_to(z.p)<(1.2 if z.tuned else .86):
 					for victim in targets:
-						if not victim.flying: _hurt(victim,z.power,PHYSICAL)
+						if z.tuned or not victim.flying: _hurt(victim,z.power,PHYSICAL)
 					emit("blast",z.p,{"r":z.r,"kind":9})
 					z.ttl=0.
 					return
 		10:
 			for e in targets:
 				_hurt(e,z.power,MAGIC,z.site,true)
+
+func _chain(id:int,p:Vector2,r:float):
+	emit("combo",p,{"kind":id,"r":r})
+
+func _pair_matches(id:int,z:Dictionary,p:Vector2) -> bool:
+	if z.tuned or z.ttl<=0. or z.kind!=A.CHAINS[id][0]: return false
+	return not p.is_finite() or p.distance_to(z.p)<=(z.r if id==1 else radius(id))
+
+func chain_available(id:int,p:=Vector2.INF) -> bool:
+	match id:
+		0,2:
+			for e in mobs.values():
+				if (e.frozen>0. if id==0 else e.poison>0.) and (not p.is_finite() or p.distance_to(e.p)<=radius(id)):
+					return true
+		1,4:
+			for z in zones:
+				if _pair_matches(id,z,p): return true
+		5: return time_warp>0.
+	return false
 
 func radius(id:int) -> float:
 	return A.RADIUS[id]
@@ -800,6 +831,13 @@ func cast(id:int,p:Vector2) -> bool:
 	cd[id]=cooldown(id)
 	casts+=1
 	emit("spell",p,{"id":id,"r":r})
+	if id in [1,4]:
+		var activated:=false
+		for z in zones:
+			if _pair_matches(id,z,p):
+				z.tuned=true
+				activated=true
+		if activated: _chain(id,p,r)
 	match id:
 		0:
 			shots.append({"from":p+Vector2(-2.45,-2.12),"to":p,"id":-1,"site":-1,"kind":6,"power":power*118.,
@@ -821,6 +859,9 @@ func cast(id:int,p:Vector2) -> bool:
 				_stop(e,0.55)
 			_zone(id,p,r,2.13,16.*power)
 		5:
+			if time_warp>0.:
+				_hasten(6.)
+				_chain(id,p,0.)
 			for t in towers.values(): t.stun=0.
 			if health==maximum: shield=mini(5,shield+1)
 			else: health=mini(maximum,health+2)

@@ -27,7 +27,7 @@ run_check() {
 }
 run_check import --headless --import
 run_check main --headless --check-only -s main.gd
-for suite in routes rules save; do
+for suite in routes rules save chains; do
     run_check "$suite" --headless -s "tests/$suite.gd"
 done
 if "$full" || "$visual"; then
@@ -37,6 +37,7 @@ fi
 if "$full"; then
     run_check campaign --headless -s tests/campaign.gd -- full
     run_check drills --headless -s tests/drills.gd
+    run_check reel --headless -s tests/reel.gd -- --audit
 fi
 if "$visual"; then
     render_options=(--audio-driver Dummy --disable-vsync)

@@ -81,6 +81,19 @@ const MAGIC_HINTS = [
 	"全场普通敌人回退，随后敌军减速 4 秒。首领仅受减速影响。",
 	"召来树灵守住落点 9 秒。反复震地、击退并打断敌人。",
 	"埋下 3 枚松果雷，地面敌人经过时逐枚引爆。持续到本波结束。"]
+# Finisher -> opening spell, callout, effect. A matching status inflicted by
+# a tower can also prime shatter or the poison-lightning chain.
+const CHAINS = {
+	0:[3,"碎冰","火球命中冻结目标，伤害提高 52%"],
+	1:[8,"盘根","树灵圈内接荆棘，震地增伤 25% 并加强定身"],
+	2:[6,"毒雷","首次击中毒敌，追加 30% 范围雷伤"],
+	4:[9,"风雷","圈内松果雷浮空，扩大感应并对空"],
+	5:[7,"回响","倒流时祈愿，术法和换防冷却减 6 秒"]}
+const FINISH = [0,1,2,0,4,5,2,5,1,4]
+static func chain_order(id:int) -> String:
+	var finish:int=FINISH[id]
+	return SPELL[CHAINS[finish][0]]+" → "+SPELL[finish]
+
 const LOADOUT = [0,1,2,3]
 const DECKS = [
 	["冰火连携",[0,1,2,3]],["古木毒雷",[0,2,8,6]],["霜火破盾",[0,2,3,6]],

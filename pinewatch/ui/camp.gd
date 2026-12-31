@@ -83,12 +83,21 @@ func equipment():
 	var id:=spell_view
 	var pane:=center(info,top+294.,w*.305,484.)
 	well(pane)
-	badge(Vector2(info,top+127.),id+6,49.)
-	text(Vector2(info,top+213.),A.SPELL[id],28,GOLD)
+	badge(Vector2(info,top+113.),id+6,46.)
+	text(Vector2(info,top+178.),A.SPELL[id],27,GOLD)
 	var cost:=game.mana_cost(id) if game else A.spell_price(id,level,mode if "mission" in stack else 0)
 	var recharge:=game.cooldown(id) if game else A.spell_time(id,level,mode if "mission" in stack else 0)
-	text(Vector2(info,top+259.),"法力 %d   ·   冷却 %.1f 秒"%[cost,recharge],19,SKY,0,INK,pane.size.x-15.)
-	paragraph(center(info,top+358.,w*.253,168.),A.MAGIC_HINTS[id],21,CREAM)
+	text(Vector2(info,top+219.),"法力 %d   ·   冷却 %.1f 秒"%[cost,recharge],19,SKY,0,INK,pane.size.x-15.)
+	paragraph(center(info,top+287.,w*.268,100.),A.MAGIC_HINTS[id],20,CREAM)
+	var finish:int=A.FINISH[id]
+	var pair:Array=A.CHAINS[finish]
+	var paired:bool=finish in loadout and pair[0] in loadout
+	var box_w:=pane.size.x-22.
+	var tint:=LIME if paired else PALE
+	plate(center(info,top+387.,box_w,94.),TEAL if paired else SLATE,15,tint,1)
+	text(Vector2(info,top+357.),("已配齐  ·  " if paired else "连携  ·  ")+pair[1],18,tint,2)
+	text(Vector2(info,top+386.),A.chain_order(id),18,MILK,2)
+	text(Vector2(info,top+415.),pair[2],17,CREAM,0,INK,box_w-12.)
 	button("apply",center(info,top+477.,w*.24,64.),"装配完成",GOLD,25,"check")
 
 func talents():
@@ -234,6 +243,13 @@ func guide_screen():
 			detail=LESSONS[k][1]
 			badge(Vector2(info,y+218.),-1,56.)
 	text(Vector2(info,y+313.),label,26,GOLD)
-	text(Vector2(info,y+355.),flavor,19,SKY,0,INK,body.size.x-12.)
-	paragraph(center(info,y+431.,body.size.x-42.,104.),detail,20,CREAM)
-	text(Vector2(info,y+501.),note,18,PALE,0,INK,body.size.x-22.)
+	if guide_tab==2:
+		var pair:Array=A.CHAINS[A.FINISH[k]]
+		text(Vector2(info,y+352.),flavor+"  ·  "+note,18,SKY,0,INK,body.size.x-24.)
+		paragraph(center(info,y+409.,body.size.x-42.,88.),detail,19,CREAM)
+		text(Vector2(info,y+473.),pair[1]+"   ·   "+A.chain_order(k),19,GOLD,2,INK,body.size.x-22.)
+		text(Vector2(info,y+505.),pair[2],18,PALE,0,INK,body.size.x-22.)
+	else:
+		text(Vector2(info,y+355.),flavor,19,SKY,0,INK,body.size.x-12.)
+		paragraph(center(info,y+431.,body.size.x-42.,104.),detail,20,CREAM)
+		text(Vector2(info,y+501.),note,18,PALE,0,INK,body.size.x-22.)

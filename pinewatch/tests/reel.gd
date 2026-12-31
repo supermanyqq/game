@@ -11,7 +11,9 @@ const FRAME:=1./30.
 var app:App
 var pilot:Pilot
 var archive:=""
-var limit:=1511
+var limit:=1511+126+60+252+60
+var reactions:={}
+var spell_ids:={}
 var bad:=false
 var target:=Vector2.ZERO
 
@@ -28,9 +30,21 @@ func record():
 	app.set_process(false)
 	app.profile.options.tips=false
 	app.seed_rng.seed=174
+	var audit:=archive=="--audit"
+	if audit: app.sound.suspend(true)
 	for frame in range(limit+1):
 		direct(frame)
 		app.step(FRAME)
+		if app.fx:
+			for track in app.fx.tracks:
+				var e:Dictionary=track.e
+				if e.type=="spell": spell_ids[e.id]=true
+				elif e.type=="combo" and not reactions.has(e.kind):
+					print("Reaction ",A.CHAINS[e.kind][1]," at ",frame)
+					reactions[e.kind]=true
+		if audit:
+			if frame%75==0: await process_frame
+			continue
 		if not archive.is_empty():
 			if frame%15!=0: continue
 			await process_frame
@@ -43,11 +57,19 @@ func record():
 			var b:=app.game
 			if b: print(frame," / ",limit," map ",b.level+1," wave ",b.wave," mobs ",b.mobs.size()," casts ",b.casts," breaks ",b.counters," ",app.pop)
 			else: print(frame," / ",limit," ",app.scene," ",app.pop)
-	print("Montage complete. Frames: ",limit+1)
+	print("Montage complete. Frames: ",limit+1,". Spells ",spell_ids.size(),", chains ",reactions.size())
+	if limit==2009 and (spell_ids.size()!=A.SPELL.size() or reactions.size()!=A.CHAINS.size()):
+		printerr("Missing actions from reel: ",spell_ids.keys()," / ",reactions.keys())
+		bad=true
+	app.sound.stop_all()
 	app.queue_free()
+	if not archive.is_empty():
+		await process_frame
+		await process_frame
+		await create_timer(.2).timeout
 	quit(int(bad))
 
-func prepare(stage:int,wave:int,risk:int,hand:Array,strategy:int,dress:int):
+func prepare(stage:int,wave:int,risk:int,hand:Array,strategy:int,dress:int,start:=true):
 	var b:=B.new(stage-1,B.STORY,risk,Pilot.upgrades(stage-1,0),hand,173+stage)
 	pilot=Pilot.new()
 	pilot.setup(b,strategy)
@@ -64,7 +86,7 @@ func prepare(stage:int,wave:int,risk:int,hand:Array,strategy:int,dress:int):
 		return
 	app.profile.dress=dress
 	app.enter_board(b)
-	app.launch()
+	if start: app.launch()
 
 func place(site:int,kind:int):
 	app.field_tap(app.board.point(app.game.place(site)))
@@ -105,6 +127,58 @@ func parry(spells:Array):
 				return
 
 func direct(frame:int):
+	# Insert a few short scenes without changing the timing of combat inputs.
+	if frame>=81:
+		if frame<207:
+			match frame-81:
+				0: app.act("guide")
+				21: app.act("page:1")
+				37: app.act("info:23")
+				51: app.act("demo")
+				118: app.go_back()
+			return
+		frame-=126
+	if frame>=117:
+		if frame<177:
+			match frame-117:
+				0: app.act("equip")
+				51: app.go_back()
+			return
+		frame-=60
+	# Root the tree at a bottleneck, then follow a poison cloud with lightning.
+	if frame>=946:
+		if frame<1198:
+			match frame-946:
+				0: prepare(12,4,0,[8,1,6,2],1,2)
+				20: app.speed=2
+				54:
+					app.speed=1
+					target=group()
+					magic(8,target)
+				85: magic(1,target)
+				119: app.speed=2
+				162:
+					app.speed=1
+					target=group()
+					magic(6,target)
+				181:
+					var victim:=group()
+					for e in app.game.mobs.values():
+						if e.poison>0.:
+							victim=e.p
+							break
+					magic(2,victim)
+			return
+		frame-=252
+	if frame>=1138:
+		if frame<1198:
+			match frame-1138:
+				0:
+					prepare(16,12,0,[0,1,2,3],3,3,false)
+					app.act("forecast")
+				52: app.go_back()
+			return
+		frame-=60
 	# A separate four-gate excerpt showcases movement and whole-map casting.
 	if frame>=946 and frame<1138:
 		match frame-946:
@@ -144,9 +218,9 @@ func direct(frame:int):
 		643: magic(3,group(2))
 		742: prepare(11,4,0,[4,6,8,9],1,2)
 		779: magic(9,app.game.trail.point(3,4.5))
-		818: magic(4,group(0))
+		818: magic(4,app.game.trail.point(3,4.5))
 		878: magic(8,group(3))
-		946: prepare(16,12,0,[0,1,2,3],3,3)
+		946: app.launch()
 		1008: magic(3,group(2))
 		1053: magic(0,group(2))
 		1156: magic(1,group(3))
