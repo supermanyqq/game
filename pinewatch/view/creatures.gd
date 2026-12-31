@@ -47,7 +47,7 @@ func _init(id:=0,outfit:=0,elite:=false):
 	base=0.535 if id!=TREE else 0.73
 	visual_scale=(A.STATS[id][5] if id<CAT else (1.15 if id==CAT else 1.5))*(1.17 if elite else 1.)
 	add_child(body)
-	if not cache.has(key):
+	if not S.cached(cache,"actor",key):
 		var meshes:={}
 		var b:=S.new()
 		if id==CAT: _scout(b)

@@ -47,7 +47,7 @@ func _init(t:Dictionary):
 	var key:=(kind*10+tier)*10+branch
 	color=Color(A.COLOR[kind])
 	base=HEIGHT[kind]+(tier-1)*.102
-	if not cache.has(key):
+	if not S.cached(cache,"tower",key):
 		var foot:=S.new()
 		var head:=S.new()
 		var first:=S.new()

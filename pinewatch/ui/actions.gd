@@ -63,6 +63,10 @@ func act(key:String):
 		"license": load_licence(value)
 		"lic_next","lic_prev": licence_page=posmod(licence_page+(1 if head=="lic_next" else -1),maxi(1,licence_pages.size()))
 		"equip": open_book()
+		"suggest":
+			open_book()
+			deck(A.recommend(level,mode,pact))
+		"deck": deck(value)
 		"slot":
 			chosen=value
 			spell_view=loadout[chosen]
@@ -149,7 +153,9 @@ func open_book(slot:=0):
 
 func confirm():
 	match pop:
-		"confirm_quit": get_tree().quit()
+		"confirm_quit":
+			sound.stop_all()
+			get_tree().quit()
 		"confirm_start","confirm_restart": start_fresh()
 		"confirm_leave": go_map()
 		"confirm_refund":
@@ -232,3 +238,10 @@ func cast_at(ground:Vector2):
 		else:
 			end_tool()
 			toast("选择岛内的落点",false,1.24)
+
+
+func deck(index:int):
+	loadout=A.DECKS[index][1].duplicate()
+	chosen=0
+	spell_view=loadout[0]
+	sound.play("okay",-16.)

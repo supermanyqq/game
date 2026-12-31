@@ -71,7 +71,7 @@ func _init(index:int,rule:int=0,danger:int=0,skills:Array=[0,0,0,0],spells:Array
 	health=maximum
 	coins=(570 if mode==ENDLESS else A.GOLD[level])+18*talents[0]
 	coins+=maxi(level-5,0)*pact*11
-	if mode==HEROIC: coins+=maxi(level-7,0)*16
+	if mode==HEROIC: coins+=maxi(level-7,0)*16+A.supply(level,mode,pact)
 	if mode==PRACTICE:
 		coins+=600
 	cd.resize(A.SPELL.size())
@@ -766,10 +766,10 @@ func radius(id:int) -> float:
 	return A.RADIUS[id]
 
 func cooldown(id:int) -> float:
-	return A.CD[id]*(0.5 if id==0 and mode==HEROIC and level/4==1 else 1.)*(0.75 if 5 in boons else 1.)
+	return A.spell_time(id,level,mode)*(0.75 if 5 in boons else 1.)
 
 func mana_cost(id:int) -> int:
-	return ceili(A.COST_MP[id]*(1.25 if mode==HEROIC and level/4==3 else 1.))
+	return A.spell_price(id,level,mode)
 
 func ready_spell(id:int) -> bool:
 	return phase==LIVE and id in hand and cd[id]<=0 and mana>=mana_cost(id)

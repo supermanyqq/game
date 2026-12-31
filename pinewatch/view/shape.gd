@@ -8,6 +8,23 @@ var frame:=Transform3D.IDENTITY
 const ShaderFile=preload("res://view/toy.gdshader")
 static var _paint:ShaderMaterial
 
+# Android loads meshes baked from these same generators. An editor session
+# always reflects source changes unless explicitly testing the baked assets.
+const BAKED_DIR="res://art/baked/"
+static var use_baked:=OS.has_feature("android") or "--baked" in OS.get_cmdline_user_args()
+static var baked_hits:=0
+
+static func cached(cache:Dictionary,kind:String,key:int) -> bool:
+	if cache.has(key): return true
+	if not use_baked: return false
+	var path:=BAKED_DIR+"%s%d.res"%[kind,key]
+	if not ResourceLoader.exists(path): return false
+	var lib:=ResourceLoader.load(path)
+	if not lib or not lib.has_meta("parts"): return false
+	cache[key]=lib.get_meta("parts")
+	baked_hits+=1
+	return true
+
 static func paint() -> ShaderMaterial:
 	if not _paint:
 		_paint=ShaderMaterial.new()

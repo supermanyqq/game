@@ -22,25 +22,29 @@ func equipment():
 		badge(p,loadout[i]+6,45.)
 		circle(p+Vector2(-35,-32),14.,TEAL if i!=chosen else HONEY,COCOA,2.)
 		digits(p+Vector2(-35,-32),str(i+1),18)
-	draw_line(Vector2(x-region*.5,top+225.),Vector2(x+region*.5,top+225.),SLATE,2.,true)
+	draw_line(Vector2(x-region*.5,top+214.),Vector2(x+region*.5,top+214.),SLATE,2.,true)
 	for i in 10:
-		var p:=Vector2(x+(i%5-2)*region*.2,top+300.+i/5*144.)
+		var p:=Vector2(x+(i%5-2)*region*.2,top+284.+i/5*131.)
 		var selected:=loadout.find(i)
 		var focused:=i==spell_view
 		if focused: plate(box(p+CY*12.,region*.19,133.),SLATE,18,SKY,2)
 		badge(p-CY*4.,6+i,42.)
-		target("learn:%d"%i,box(p+CY*10.,region*.197,140.))
+		target("learn:%d"%i,box(p+CY*10.,region*.197,129.))
 		if selected!=-1:
 			circle(p+Vector2(31,-30),15.,MINT,INK,2.)
 			digits(p+Vector2(31,-30),str(selected+1),19)
 		text(p+CY*54.,A.SPELL[i],20,GOLD if focused else MILK)
+	for i in A.DECKS.size():
+		var p:=Vector2(x+(i-2.5)*region/6.,top+529.)
+		var active:bool=A.DECKS[i][1]==loadout
+		button("deck:%d"%i,box(p,region/6.-5.,48.),A.DECKS[i][0],TEAL if active else SLATE,17)
 	var id:=spell_view
 	var pane:=center(info,top+294.,w*.305,484.)
 	well(pane)
 	badge(Vector2(info,top+127.),id+6,49.)
 	text(Vector2(info,top+213.),A.SPELL[id],28,GOLD)
-	var cost:=game.mana_cost(id) if game else int(A.COST_MP[id])
-	var recharge:=game.cooldown(id) if game else float(A.CD[id])
+	var cost:=game.mana_cost(id) if game else A.spell_price(id,level,mode if "mission" in stack else 0)
+	var recharge:=game.cooldown(id) if game else A.spell_time(id,level,mode if "mission" in stack else 0)
 	text(Vector2(info,top+259.),"法力 %d   ·   冷却 %.1f 秒"%[cost,recharge],19,SKY,0,INK,pane.size.x-15.)
 	paragraph(center(info,top+358.,w*.253,168.),A.MAGIC_HINTS[id],21,CREAM)
 	button("apply",center(info,top+477.,w*.24,64.),"装配完成",GOLD,25,"check")

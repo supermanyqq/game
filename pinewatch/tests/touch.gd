@@ -21,6 +21,7 @@ func check(ok:bool,what:String):
 
 func snap(label:=""):
 	app.transitioning=0.
+	app.pop_age=.72
 	app.queue_redraw()
 	await process_frame
 	await RenderingServer.frame_post_draw
@@ -68,7 +69,7 @@ func render():
 	if args.size()>0: out=args[0]
 	app=RootScene.instantiate()
 	app.test_run=true
-	if args.size()>1: app.test_insets=Vector4(61,0,33,25)
+	if "safe" in args: app.test_insets=Vector4(61,0,33,25)
 	root.add_child(app)
 	app.set_process(false)
 	app.step(.01)
@@ -149,16 +150,19 @@ func render():
 	click("gift:%d"%first.offers[0])
 	await snap("37-gifted")
 	check(first.phase==B.PREP and first.boons.size()==1,"gift choice")
-	pilot.run()
+	while first.phase not in [B.LOSE,B.WIN] and pilot.ticks<6000: pilot.advance(true)
 	check(first.phase==B.WIN,"story cleared")
-	first.emit("win",first.trail.exit_pos)
 	app.flush_events()
 	run_time(2.5)
 	await snap("38-win")
 	check(app.pop=="results" and app.profile.open(1),"victory route")
 	await flow([["advance","39-advance"],["back"],["talents"],["talent:0","40-invest"],["refund"],["yes"]])
 	check(app.profile.talents==[0,0,0,0],"refund")
+	app.sound.stop_all()
+	for voice in app.sound.decks+app.sound.players:
+		check(not voice.playing and voice.stream==null,"released audio")
 	print("Touch checks ",checks,", failed ",bad)
 	app.queue_free()
-	for i in 4: await process_frame
+	# Allow the audio thread to retire stopped voices before the engine exits.
+	await create_timer(maxf(.15,AudioServer.get_output_latency()*2.)).timeout
 	quit(int(bad>0))

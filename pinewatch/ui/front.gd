@@ -131,7 +131,7 @@ func map_screen():
 
 func modal_start(title:String,w:float,h:float,close:=true) -> Rect2:
 	hits.clear()
-	draw_rect(Rect2(0,0,W,H),DIM)
+	draw_rect(Rect2(-2,-25,W+4,H+52),DIM)
 	var r:=center(mx,my+7,w,h)
 	panel(r)
 	ribbon(Vector2(mx,r.position.y+9.),minf(w*.66,399.),title)
@@ -180,17 +180,20 @@ func mission():
 	var wave_name:="无尽" if mode==B.ENDLESS else "%d 波"%A.WAVES[level]
 	var facts:="%d 个入口   /   %d 处塔位   /   %s"%[preview.entries.size(),preview.sites.size(),wave_name]
 	text(Vector2(x,t+351),facts,23,GOLD,0,INK,a)
-	paragraph(center(x,t+418,a,106),A.BRIEF[level],21,CREAM)
+	paragraph(center(x,t+402,a,81),A.BRIEF[level],21,CREAM)
 	if profile.story[level]>0:
-		star_row(Vector2(x-112,t+509),20.,profile.story[level])
-		text(Vector2(x+73,t+508),"英雄 %d 星  ·  无尽 %d 波"%[profile.heroic[level],profile.records[level]],19,FONT_SOFT,0,INK,258.)
+		star_row(Vector2(x-112,t+462),20.,profile.story[level])
+		text(Vector2(x+73,t+462),"英雄 %d 星  ·  无尽 %d 波"%[profile.heroic[level],profile.records[level]],19,FONT_SOFT,0,INK,258.)
 	else:
-		text(Vector2(x,t+510),"演练可自由选关，不消耗战役存档",20,FONT_SOFT)
+		text(Vector2(x,t+462),"演练可自由选关，不消耗战役存档",20,FONT_SOFT)
+	var preset:=A.recommend(level,mode,pact)
+	button("suggest",center(x,t+512.,a-18.,51.),"建议搭配   ·   "+str(A.DECKS[preset][0]),LAGOON,21,"book")
 	for i in 4:
 		var here:=profile.open(level,i)
 		button("mode:%d"%i,center(y+a*.25*(i-1.5),t+93,a*.25-7.,53),A.MODE[i],GOLD if i==mode else SLATE,22,"",here)
 	var note:String=A.MOD_HELP[mode]
 	if mode==1: note=A.TRIALS[level/4][0]+" · "+A.TRIALS[level/4][1]
+	if A.supply(level,mode,pact)>0: note+="，补给 +%d 金"%A.supply(level,mode,pact)
 	if mode==3: note="额外 600 金币，不记录星级与进度"
 	paragraph(center(y,t+160,a,55),note,20,FONT_SOFT)
 	for i in 3:

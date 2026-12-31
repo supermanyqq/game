@@ -1,5 +1,6 @@
 .godot/
 build/
+/art/baked/
 .android/
 .gradle/
 .import/

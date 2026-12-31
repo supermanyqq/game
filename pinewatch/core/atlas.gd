@@ -75,6 +75,12 @@ const MAGIC_HINTS = [
 	"召来树灵守住落点 9 秒。反复震地、击退并打断敌人。",
 	"埋下 3 枚松果雷，地面敌人经过时逐枚引爆。持续到本波结束。"]
 const LOADOUT = [0,1,2,3]
+const DECKS = [
+	["冰火连携",[0,1,2,3]],["古木毒雷",[0,2,8,6]],["霜火破盾",[0,2,3,6]],
+	["回溯守线",[7,2,8,6]],["荆棘锁龙",[1,2,8,6]],["风雷陷阱",[4,2,5,9]]]
+# One-time starting grants for particularly narrow heroic/inferno openings.
+# Later waves, enemy stats and earned rewards remain unchanged.
+const SUPPLY = [0,0,0,0, 0,0,0,0, 170,85,0,0, 0,0,0,170]
 const COLOURS = ["ffb443","41e2e4","ed78e4","9ff765"]
 const GATES = ["一","二","三","四"]
 const TALENT = ["金库","精工","灵泉","筑城"]
@@ -125,3 +131,24 @@ static func boss(level:int) -> int:
 
 static func is_boss(kind:int) -> bool:
 	return kind in BOSSES
+
+
+static func recommend(level:int,mode:int,pact:int) -> int:
+	if mode==1 and pact==2:
+		if level in [8,9]: return 2
+		if level==11: return 3
+		if level==15: return 4
+	if pact==2 or (mode==1 and pact>0): return 1
+	if level in [5,6,12,14]: return 1
+	if level in [8,9]: return 2
+	if level in [10,13]: return 3
+	return 0
+
+static func supply(level:int,mode:int,pact:int) -> int:
+	return SUPPLY[level] if mode==1 and pact==2 else 0
+
+static func spell_price(id:int,level:int,mode:int) -> int:
+	return ceili(COST_MP[id]*(1.25 if mode==1 and level/4==3 else 1.))
+
+static func spell_time(id:int,level:int,mode:int) -> float:
+	return CD[id]*(0.5 if id==0 and mode==1 and level/4==1 else 1.)

@@ -2,7 +2,6 @@ extends "res://ui/front.gd"
 const BRANCH_COLORS=[Color("56f4ff"),Color("ffc151")]
 var hud_scale:=1.
 var halo_pulse:=0.
-var boss_flash:=-1.
 var streak_time:=-1.
 var streak_count:=0
 var best_streak:=0
@@ -47,6 +46,7 @@ func route_marks():
 	var chosen_lane:=game.bell
 	if tool=="bell" and bell_view>=0: chosen_lane=bell_view
 	var fork:=tool=="bell" or chosen_lane>=0
+	var live_path:=game.phase==B.LIVE and tool!="bell"
 	var seen:={}
 	for i in t.steps.size():
 		if fork and i>=2: continue
@@ -56,11 +56,12 @@ func route_marks():
 		var col:Color=Color(A.COLOURS[t.gate_for(i)]) if not fork else BRANCH_COLORS[i]
 		if strong or tool=="bell":
 			var pts:=PackedVector2Array()
-			for j in range(int(t.fork_dist*6),int(t.lengths[i]*6)-2,2):
+			var until:=minf(t.lengths[i],t.fork_dist+3.33) if live_path else t.lengths[i]
+			for j in range(int(t.fork_dist*6),int(until*6)-2,2):
 				pts.append(board.point(t.point(i,j/6.),.08))
 			if pts.size()>1:
-				draw_polyline(pts,alpha(INK,.34),13.,true)
-				draw_polyline(pts,alpha(col,.84 if strong else .44),7.,true)
+				draw_polyline(pts,alpha(INK,.16 if live_path else .34),9. if live_path else 13.,true)
+				draw_polyline(pts,alpha(col,.47 if live_path else (.84 if strong else .44)),4. if live_path else 7.,true)
 		for j in path.length()-1:
 			var start:=path[j]
 			var end:=path[j+1]
@@ -71,6 +72,14 @@ func route_marks():
 			var d1:=t.lanes[i].get_closest_offset(t.nodes[end])
 			var d:=lerpf(d0,d1,.22+.56*(fposmod(now*.93,1.) if profile.options.motion else .5))
 			if d<1. or t.lengths[i]-d<1. or (i<=1 and absf(t.fork_dist-d)<.82): continue
+			if live_path:
+				if d<t.fork_dist or d>t.fork_dist+3.5: continue
+				var busy:=false
+				for enemy in game.mobs.values():
+					if t.point(i,d).distance_to(enemy.p)<.88:
+						busy=true
+						break
+				if busy: continue
 			var p:=board.point(t.point(i,d),.055)
 			var v:=t.heading(i,d)*Vector2(1.,.81)
 			var side:=v.orthogonal()
@@ -185,6 +194,23 @@ func reticle():
 		draw_line(p+v*11.,p+v*33.,MILK,3.,true)
 	if not aim_valid:
 		text(p-CY*47.,"取消",21,MILK,5)
+		return
+	var count:=0
+	var parry:=false
+	for enemy in game.mobs.values():
+		if enemy.p.distance_to(aim_world)>game.radius(aim): continue
+		count+=1
+		var q:=board.unit_point(enemy.id,1.87)
+		var special:bool=enemy.boss and enemy.windup>0
+		parry=parry or special
+		glint(q,14. if special else 8.,INK)
+		glint(q,11. if special else 6.,GOLD if special else c)
+	var caption:="将打断首领" if parry else "范围内 %d 名敌人"%count
+	if aim==2 and count==0: caption="圈内没有目标"
+	var label_p:=Vector2(clampf(p.x,L+99.,R-99.),maxf(T+104.,p.y-93.))
+	if label_p.y>p.y-53.: label_p.y=p.y+82.
+	plate(box(label_p,179.,38.),NIGHT,18,GOLD if parry else c,2)
+	text(label_p,caption,19,PALE if parry else MILK,2)
 
 func header():
 	var top:=T+43.

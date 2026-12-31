@@ -66,6 +66,14 @@ func suspend(on:bool):
 	if on:
 		for p in players: p.stop()
 
+# Explicitly detach streams on shutdown. AudioServer may still be mixing
+# the previous buffer after a fast exit or the end of a test.
+func stop_all():
+	muted=true
+	for voice in decks+players:
+		voice.stop()
+		voice.stream=null
+
 func vibration(duration:=21):
 	if not muted and options.vibrate and OS.get_name()=="Android":
 		Input.vibrate_handheld(duration,.42)

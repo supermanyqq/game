@@ -2,7 +2,6 @@
 extends "res://ui/panels.gd"
 const Audio=preload("res://audio/director.gd")
 var sound:=Audio.new()
-var stack:Array[String]=[]
 var debt:=0.
 var visual_time:=0.
 var touch_id:=-1
@@ -15,8 +14,6 @@ var completed_outcome:=false
 var transitioning:=0.
 var held_hint:=false
 var last_hud_size:=Vector2.ZERO
-var uninterrupted:=false
-var active_area:=""
 var forecast_stale:=true
 
 func _ready():
@@ -29,7 +26,6 @@ func _ready():
 	sound.song("home")
 	layout()
 	chapter=profile.frontier()/4
-	saving_message=profile.last_error!=OK
 	if OS.get_name()=="Android":
 		DisplayServer.screen_set_orientation(DisplayServer.SCREEN_SENSOR_LANDSCAPE)
 	queue_redraw()
@@ -42,7 +38,12 @@ func _draw():
 		"title": title_screen()
 		"world": map_screen()
 		"battle": hud()
+	if not pop.is_empty() and profile.options.motion and pop_age<.19:
+		var amount:=pow(1.-pop_age/.19,3.)
+		var offset:=Vector2.DOWN*amount*14.
+		draw_set_transform(offset)
 	overlay()
+	draw_set_transform(Vector2.ZERO)
 	if profile.options.motion and transitioning>0.:
 		draw_rect(Rect2(0,0,W,H),alpha(INK,transitioning*.74))
 
@@ -97,12 +98,8 @@ func simulate(delta:float):
 	if not game.events.is_empty(): flush_events()
 	visual_time+=dt
 	var wall:=delta if pop=="" else 0.
-	var anim_step:=dt
-	if game.phase==B.LIVE and tool in ["build","tower","bell"] and pop=="":
-		# Keep selection animation responsive while selecting a tower.
-		anim_step=0.
-	board.sync(anim_step,debt,wall)
-	fx.sync(anim_step)
+	board.sync(dt,debt,wall)
+	fx.sync(dt)
 	streak_time-=dt
 	if streak_time<=0: streak_count=0
 	if forecast_stale and game.live(): refresh_forecast()

@@ -32,14 +32,12 @@ var ground:=ShaderMaterial.new()
 var gates:=[]
 var wheel:Node3D
 var flame:Node3D
-var spinners:=[]
-var flags:=[]
 var river:float
 var time:=0.
 var pool:={}
 var matrices:={}
 var busy:=[]
-var beacons:=[]
+var baked:=false
 var leaf_cloud:MultiMeshInstance3D
 var lod:=true
 
@@ -57,14 +55,37 @@ func setup(t:Trails,quality:=true):
 		river=(t.nodes[Trails.CODES[column]].x+t.nodes[Trails.CODES[column+1]].x)*.5
 	rng.seed=9527+path.level*231
 	for c in PALETTE[biome]: cols.append(Color(c))
+	if S.use_baked: baked=_mount()
+	if not baked: _generate()
+	_batch()
+	_weather()
+
+func _mount() -> bool:
+	var filename:=S.BAKED_DIR+"island%d.scn"%path.level
+	if not ResourceLoader.exists(filename): return false
+	var scene:=ResourceLoader.load(filename) as PackedScene
+	if not scene: return false
+	var model:=scene.instantiate()
+	add_child(model)
+	var detail:Dictionary=model.get_meta("island")
+	ground=detail.ground
+	water=detail.water
+	flame=model.get_node(detail.flame)
+	if not detail.wheel.is_empty(): wheel=model.get_node(detail.wheel)
+	for item in detail.gates:
+		gates.append([model.get_node(item[0]),item[1],model.get_node(item[2]),item[3]])
+	pool=detail.pool
+	matrices=detail.matrices
+	busy=detail.busy
+	return true
+
+func _generate():
 	_land()
 	_bridges()
 	_plinths()
-	for gate in t.entries.size(): _portal(gate)
+	for gate in path.entries.size(): _portal(gate)
 	_home()
 	_scenery()
-	_batch()
-	_weather()
 
 func _land():
 	var beach:=S.new()

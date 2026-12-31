@@ -139,7 +139,7 @@ func react():
 		for id in [3,0,6,2,8,1,4,9]:
 			if b.ready_spell(id) and b.cast(id,pack.p if count>2 else front.p): return
 
-func advance():
+func advance(preserve_result:=false):
 	ticks+=1
 	if b.phase==B.GIFT:
 		bless()
@@ -150,10 +150,11 @@ func advance():
 		if ticks%40==0 and active: shop()
 		if ticks%12==0: react()
 		b.tick()
-	b.events.clear()
+	if not preserve_result or b.phase not in [B.LOSE,B.WIN]: b.events.clear()
 
 func run(stop_before:=0):
 	while (b.live() or b.phase==B.GIFT) and ticks<32000:
+		if b.phase==B.GIFT and b.wave+1==stop_before: bless()
 		if b.phase==B.PREP and b.wave+1==stop_before:
 			prepare()
 			b.events.clear()
