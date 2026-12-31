@@ -29,7 +29,9 @@ var spin:=0.
 var gait:=0.
 var hit:=0.
 var attack:=0.
-var fade:=0.
+var power_left:=0.
+var power_name:=""
+var stagger:=0.
 var stretch:=1.0
 var motion:=true
 var winged:=false
@@ -399,7 +401,7 @@ func pose(t:float,walk:float,speed:float,dt:float,wind:=0.,locked:=false):
 		step=0.
 		bob=0.
 		spring=0.
-	var cast:=minf(wind*1.5,1.)
+	var cast:=smoothstep(0.,.18,wind) if not A.is_boss(kind) else 0.
 	body.position=Vector3(0.,base+bob-0.117*flinch-.108*cast+.134*kick,0.0)
 	body.rotation=Vector3(-.53+.085*weight+.11*step-.31*flinch+.25*kick,.117*step,-step*.117+.047*cast*sin(t*37.))
 	var stretch_y:=1.+.066*spring+idle-.192*flinch-.076*cast+.117*kick
@@ -419,3 +421,84 @@ func pose(t:float,walk:float,speed:float,dt:float,wind:=0.,locked:=false):
 	if tail:
 		tail.rotation=Vector3(-.23+cos(phase)*.114+.17*kick,.283*sin(t*4.2)+.31*step,0)
 	scale=Vector3.ONE*visual_scale*stretch
+
+# Rebuild every accent from the neutral pose. No tweens or callbacks
+# outlive a kill, a pause, a change of speed or an interrupted power.
+func release_power(word:String):
+	attack=1.
+	power_name=word
+	power_left=.48
+
+func countered(duration:float):
+	power_left=0.
+	stagger=duration
+
+# Return the lift above the road, so the shadow and targeting stay grounded.
+func boss_pose(action:String,charge:float,dt:float,animate:bool) -> float:
+	stagger=maxf(0.,stagger-dt)
+	power_left=maxf(0.,power_left-dt)
+	if not animate: return 0.
+	if stagger>0.:
+		var slouch:=smoothstep(0.,.43,stagger)
+		var shock:=maxf(0.,stagger-1.74)
+		body.rotation.x+=.61*slouch
+		body.rotation.z+=sin(clock*22.)*.42*shock
+		body.position.y-=.143*slouch
+		mask_node.scale.y=.17 if stagger>.45 else 1.
+		for i in 2:
+			var side:=i*2.-1.
+			var rest:=Vector3(.5,.22*side,-side*.93) if winged else Vector3(.76,.06*side,side*.14)
+			arms[i].rotation=arms[i].rotation.lerp(rest,slouch)
+		if tail: tail.rotation.x+=.39*slouch
+		return 0.
+	var wind:=not action.is_empty()
+	if not wind and power_left<=0.: return 0.
+	var word:=action if wind else power_name
+	var u:=clampf(charge,0.,1.) if wind else 1.
+	var anticipation:=smoothstep(0.,.35,u)
+	var ease:=smoothstep(.07,1.,u)
+	var follow:=smoothstep(0.,.48,power_left) if not wind else 0.
+	var impact:=sin(PI*sqrt(clampf(1.-power_left/.48,0.,1.))) if not wind else 0.
+	var weight:=anticipation if wind else follow
+	var lift:=0.
+	match word:
+		"召唤":
+			# Thorn King's crystal staff rises, twists and points at the path.
+			body.rotation.y+=(-.48+.36*ease)*weight+.27*impact
+			body.rotation.x-=.26*weight-.47*impact
+			arms[1].rotation.x+=(-.6-.32*ease)*weight+1.8*impact
+			arms[1].rotation.z+=.76*weight-.39*impact
+			arms[0].rotation.z-=.91*weight
+			body.position.y+=.17*weight-.13*impact
+		"震地":
+			# Compress, push off with both feet, drop and squash on impact.
+			var jump:=clampf((u-.46)/.54,0.,1.)
+			var coil:=weight*(1.-smoothstep(.32,.6,u))+impact
+			lift=sin(jump*PI)*1.34
+			body.position.y-=.133*coil
+			body.scale*=Vector3(1.+.11*coil,1.-.19*coil,1.+.11*coil)
+			body.rotation.x+=.42*coil-.37*lift
+			for i in 2:
+				var side:=i*2.-1.
+				feet[i].rotation.x-=.76*lift
+				var angle:=1.72*weight-.38*impact
+				if winged: arms[i].rotation.z=lerpf(arms[i].rotation.z,side*(.56*lift-.73*coil),weight)
+				else:
+					arms[i].rotation.x-=angle
+					arms[i].rotation.z+=side*.84*weight
+			if tail: tail.rotation.y+=sin(jump*TAU)*.78
+		"夜袭":
+			# Draw the wings inward first. Fan them apart on the downstroke.
+			var fold:=weight*(1.-.65*ease)
+			lift=weight*ease*(.68 if kind==23 else .32)
+			body.rotation.x+=.42*fold-.43*ease*weight+.49*impact
+			for i in 2:
+				var side:=i*2.-1.
+				var wing:=Vector3(.24,side*(.27+fold*.93),side*(.91-.42*ease))
+				arms[i].rotation=arms[i].rotation.lerp(wing,weight)
+				arms[i].rotation.z-=side*1.43*impact
+				feet[i].rotation.x+=.46*weight
+			if tail:
+				tail.rotation.x+=.48*ease*weight
+				tail.rotation.y+=sin(clock*8.)*.49*weight
+	return lift

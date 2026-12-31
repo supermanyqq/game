@@ -263,7 +263,14 @@ func header():
 		if boss.shield>0: bar(box(c+Vector2(68,12),216,10),minf(1.,boss.shield/boss.maxhp*4.35),AQUA)
 		digits(c+CX*70.,str(ceili(100*boss.hp/boss.maxhp))+"%",18,MILK,3)
 		if boss.windup>0:
-			text(c+CY*38.,"定点施法打断"+boss.action+"！",23,GOLD,5)
+			var tell:=c+CY*42.
+			well(box(tell,356,42),Color("49152cf7"),16)
+			text(tell-CX*48.,"定点施法打断"+boss.action+"！",22,PALE,3)
+			bar(box(tell+CX*107.,102,19),boss.windup/B.BOSS_CHARGE,CORAL if boss.windup>.57 else GOLD)
+		elif boss.vulnerable>0. and notice_time<=0.:
+			text(c+CY*39.,"易伤   +%d%%     %.1f 秒"%[roundi((B.EXPOSE_DAMAGE-1.)*100.),boss.vulnerable],22,GOLD,5)
+		elif boss.life<2.45 and tool=="" and notice_time<=0.:
+			text(c+CY*39.,"蓄力时瞄准红圈施法，可打断并破盾",21,PALE,5)
 	elif game.phase==B.LIVE and streak_count>=5 and streak_time>0. and pop=="":
 		text(Vector2(R-148,T+106),"%d 连击"%streak_count,26,GOLD,5)
 	round_button("pause",Vector2(R-47,top),"pause",29.,TEAL)

@@ -155,19 +155,38 @@ func _status(e:Dictionary):
 			draw_circle(p+w*k*18.+Vector2.UP*absf(sin(i+t))*7.*k,(5.+sin(t+i))*k,Color("ab6b39"))
 		return
 	if e.windup>0.:
-		var span:float=1.-e.windup/(1.75 if e.boss else 1.12)
+		var span:float=1.-e.windup/(B.BOSS_CHARGE if e.boss else B.FOE_CHARGE)
 		var dist:=unit*(1.34 if e.boss else .71)
 		_disk(p,dist,_a(RED,.16+.09*sin(now*15.)))
 		_disk(p,dist,Color("7f173b"),4.)
 		_disk(p,dist,Color("ff5742"),3.)
 		_disk(p,dist,WHITE,4.,-PI*.5,span*TAU)
 		if e.boss:
+			if e.action=="震地":
+				var danger:=B.SLAM_RADIUS*unit
+				_disk(p,danger,_a(FIRE,.08+.11*span))
+				for j in 16:
+					_disk(p,danger,_a(RED,.85),3.4,TAU*j/16.,.24)
+			if motion and detail:
+				for j in 9:
+					var phase:=fposmod(now*1.52+j/9.,1.)
+					var v:=Vector2.from_angle(j*TAU/9.+now)*ETA
+					var q:Vector2=p.lerp(body,phase)+v*(1.32-phase)*dist
+					_spark(q,(4.+5.*phase)*k,_a(AMBER,sin(PI*phase)),phase*PI)
 			for j in 6:
 				var a:=Vector2.from_angle(now+j*TAU/6.)
 				_leaf(p+a*ETA*dist*1.34,-a*ETA*17.*k,RED)
+	if e.boss and e.vulnerable>0.:
+		for j in 3:
+			var ring:=(now if motion else 0.)*1.7+TAU*j/3.
+			_disk(p,r*1.54,AMBER,3.,ring,1.48)
+			if e.root>0.:
+				var star:=body+Vector2(cos(ring),sin(ring)*.32-1.04)*r*1.22
+				_spark(star,11.*k,INK,ring)
+				_spark(star,8.*k,AMBER,ring)
 	if e.frozen>0:
 		_frozen(body,r*1.43,.83)
-	elif e.root>0.:
+	elif e.root>0. and (not e.boss or e.vulnerable<=0.):
 		for i in 2:
 			var pts:=PackedVector2Array()
 			var c:=Color("38812e") if i==0 else Color("a5ef32")
@@ -393,12 +412,22 @@ func _effect(e:Dictionary,t:float,seed:int):
 			var boss:bool=e.get("boss",false)
 			var color:=Color(A.INK[e.kind]) if e.type=="pop" else AMBER
 			_spray(p-Vector2(0,23)*k,k*(122. if boss else 46.),color,t,seed,24 if boss else 7)
+			if boss and motion:
+				var q:=p+Vector2.UP*33.*k
+				var burst:=clampf((t-.3)*2.1,0.,1.)
+				if burst>0. and burst<1.:
+					_disk(p,k*(34.+97.*burst),_a(AMBER,1.-burst),5.)
+					_starburst(q,k*84.,AMBER,burst,9)
+					_spray(q,k*105.,WHITE,burst,seed+5,16,1.1)
 			if e.value>=8 or boss or e.type=="sell":
 				_word(p-Vector2(sin(seed)*17.,38.+(1.-u*u)*62.)*k,"+%d"%e.value,Color("ffdc4f"),minf(1.,u*3.),28 if boss else 19)
 		"spawn","boss","redirect":
 			var c:=AMBER if e.type=="redirect" else Color(A.COLOURS[e.gate])
 			_disk(p,k*(11.+32.*t),_a(c,u),3.)
-			if e.type=="boss": _spray(p,145.*k,Color("ee6eff"),t,seed,17,2.)
+			if e.type=="boss":
+				_spray(p,112.*k,Color("ee6eff"),t,seed,17,1.45)
+				_disk(p,(1.-u*u)*k*76.,_a(AMBER,u),6.)
+				if t>.32: _disk(p,(t-.32)*k*97.,_a(WHITE,u),3.)
 		"spell":
 			var col:=Color(A.ELEMENT[e.id])
 			if e.id in [5,7]:
@@ -431,7 +460,7 @@ func _effect(e:Dictionary,t:float,seed:int):
 			_bolt(board.point(e.p,1.11),q,BLUE if e.type=="icehex" else FIRE,6.,t,seed)
 		"power":
 			var c:=Color("ee8fff") if e.word!="震地" else RED
-			_disk(p,(1.-u*u)*unit*(3.52 if e.word=="震地" else 1.63),_a(c,u),6.*u)
+			_disk(p,(1.-u*u)*unit*(B.SLAM_RADIUS if e.word=="震地" else 1.63),_a(c,u),6.*u)
 			_spray(p,unit,c,t,seed,8)
 		"rally","build","bell","bless":
 			if e.type=="rally": t=clampf(t*2.-1.,0.,1.)
@@ -445,6 +474,16 @@ func _effect(e:Dictionary,t:float,seed:int):
 			var text:String={"shatter":"破盾","break":"打断","armor":"重铸","combo":"碎冰！","counter":"破招！","leak":"-%d"%e.get("value",0)}[e.type]
 			var c:=RED if e.type=="leak" else (BLUE if e.type in ["shatter","armor"] else AMBER)
 			var big:bool=e.type in ["leak","counter"]
+			if e.type=="counter" and motion and t<.54:
+				var fade:=1.-t/.54
+				var q:=p+Vector2.UP*22.*k
+				_disk(p,(1.-fade*fade)*k*96.,_a(AMBER,fade),6.)
+				for side in [-1,1]:
+					var v:=Vector2(side,.72).normalized()*(1.-fade*fade)*k*96.
+					if v.length_squared()>4.:
+						draw_line(q-v,q+v,_a(FIRE,fade),11.*k*fade,true)
+						draw_line(q-v,q+v,_a(WHITE,fade),5.*k*fade,true)
+						_spark(q+v,21.*k*fade,AMBER,t*7.)
 			if e.type=="leak" and e.value==0:
 				text="抵挡"
 				c=BLUE

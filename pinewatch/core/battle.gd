@@ -8,6 +8,11 @@ enum { PREP, LIVE, GIFT, WIN, LOSE }
 enum { STORY, HEROIC, ENDLESS, PRACTICE }
 enum { PHYSICAL, MAGIC, STORM, PURE }
 const STEP:=0.05
+const BOSS_CHARGE:=1.75
+const FOE_CHARGE:=1.12
+const STAGGER:=2.35
+const SLAM_RADIUS:=3.29
+const EXPOSE_DAMAGE:=1.27
 const CAP_RADIUS:=3.55
 const SWITCH_TIME:=6.0
 var rng:=RandomNumberGenerator.new()
@@ -402,7 +407,7 @@ func _chill(e:Dictionary,pct:float,duration:float):
 
 func _warning(e:Dictionary,act:String):
 	e.action=act
-	e.windup=1.75 if e.boss else 1.12
+	e.windup=BOSS_CHARGE if e.boss else FOE_CHARGE
 	emit("warning",e.p,{"id":e.id,"word":act,"boss":e.boss})
 
 func _skill(e:Dictionary):
@@ -453,7 +458,7 @@ func _skill(e:Dictionary):
 				spawn(10,e.lane,e.dist-0.32*i,e.scale_hp*1.35,false,true)
 		"震地":
 			for j in towers:
-				if p.distance_to(place(j))<3.29:
+				if p.distance_to(place(j))<SLAM_RADIUS:
 					towers[j].stun=2.3
 		"夜袭":
 			for i in 2:
@@ -536,7 +541,7 @@ func _leak(e:Dictionary):
 func _hurt(e:Dictionary,value:float,school:int,site:=-1,dot:=false):
 	if e.hp<=0 or not mobs.has(e.id): return
 	var power:=value
-	if e.vulnerable>0: power*=1.27
+	if e.vulnerable>0: power*=EXPOSE_DAMAGE
 	if e.guard>0: power*=0.61
 	if 6 in boons and (e.root>0 or e.slow>0 or time_warp>0): power*=1.35
 	if 10 in boons and e.hp<e.maxhp*0.5: power*=1.4
@@ -786,7 +791,7 @@ func _counter(e:Dictionary):
 	e.windup=0.
 	e.action=""
 	e.skill=4.8
-	e.root=2.35
+	e.root=STAGGER
 	e.vulnerable=3.6
 	e.shield=0.
 	emit("counter",e.p,{"id":e.id})

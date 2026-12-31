@@ -152,12 +152,13 @@ func event(e:Dictionary):
 				agents[e.id].hit=1.
 		"pop":
 			if agents.has(e.id) and motion:
-				defeated.append({"at":agents[e.id].position,"obj":agents[e.id],"age":0.,"side":1 if e.id%2==0 else -1})
+				defeated.append({"at":agents[e.id].position,"obj":agents[e.id],"age":0.,"side":1 if e.id%2==0 else -1,"boss":e.boss,"yaw":agents[e.id].rotation.y})
 				agents.erase(e.id)
 		"power":
-			if agents.has(e.id): agents[e.id].attack=1.
+			if agents.has(e.id): agents[e.id].release_power(e.word)
 			if e.word=="震地": shake=.17
 		"blast","counter":
+			if e.type=="counter" and agents.has(e.id): agents[e.id].countered(B.STAGGER)
 			if e.type=="counter" or e.kind==6: shake=.19
 		"leak": shake=.13
 		"zone":
@@ -199,11 +200,22 @@ func _move_agent(e:Dictionary,dt:float,alpha:float):
 	var y:=atan2(d.x,d.y)
 	body.rotation.y=lerp_angle(body.rotation.y,y,1.-exp(-dt*15.))
 	var t:=view_time+id*.53
-	var factor:=minf(1.,e.life*5.0) if motion else 1.
+	var age:=maxf(0.,e.life-B.STEP+last_step)
+	var factor:=minf(1.,age/(.53 if e.boss else .19)) if motion else 1.
 	body.stretch=maxf(.011,1.+2.3*pow(factor-1.,3)+1.3*pow(factor-1.,2))
+	if e.boss: h+=.83*sin(factor*PI)
 	body.position=pos(p,h)
 	body.visible=e.hidden<=0
 	body.pose(t,e.walk,minf(1.,travel.length()*17.),dt,e.windup,e.frozen>0)
+	# Keep feet aligned to the route, open the torso to a three-quarter
+	# view on lateral runs. Blend through corners rather than flipping.
+	var cross:=sin(body.rotation.y)
+	body.body.rotation.y-=cross*(.66 if e.boss else .61)
+	body.body.rotation.x-=.21*absf(cross)
+	if e.boss:
+		var charge:float=1.-(e.windup+B.STEP-last_step)/B.BOSS_CHARGE
+		body.position.y+=body.boss_pose(e.action,charge,dt,motion)
+		body.body.rotation.x-=.47*sin(factor*PI)
 	var shadow:MeshInstance3D=shadows[id]
 	shadow.position=pos(p,.126 if absf(p.x-island.river)<1.13 else .032)
 	shadow.scale=Vector3.ONE*(.57 if e.flying else .743)*body.visual_scale*body.stretch
@@ -267,11 +279,18 @@ func sync(dt:float,accum:=0.,wall:=-1.):
 	for e in game.mobs.values(): _move_agent(e,dt,alpha)
 	for a in defeated.duplicate():
 		a.age+=dt
-		var u:float=clampf(a.age/.332,.0,1.)
+		var u:=clampf(a.age/(.79 if a.boss else .332),.0,1.)
 		var rig:Rig=a.obj
-		rig.position=a.at+Vector3(u*a.side*.326,2.65*u*(1.-u),u*.21)
-		rig.rotation.z=a.side*u*3.7
-		rig.scale=Vector3.ONE*rig.visual_scale*maxf(.002,1.-u*u)
+		if a.boss:
+			var rise:=4.*u*(1.-u)
+			rig.position=a.at+Vector3(u*a.side*.44,rise*1.16,u*.29)
+			rig.rotation.y=a.yaw+a.side*TAU*smoothstep(.06,1.,u)
+			rig.rotation.z=1.4*a.side*smoothstep(.08,.96,u)
+			rig.scale=Vector3.ONE*rig.visual_scale*maxf(.002,1.-smoothstep(.19,1.,u))
+		else:
+			rig.position=a.at+Vector3(u*a.side*.326,2.65*u*(1.-u),u*.21)
+			rig.rotation.z=a.side*u*3.7
+			rig.scale=Vector3.ONE*rig.visual_scale*maxf(.002,1.-u*u)
 		if u>=1.:
 			rig.queue_free()
 			defeated.erase(a)

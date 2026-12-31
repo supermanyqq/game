@@ -147,7 +147,7 @@ func flush_events():
 			"bell":
 				if game.phase==B.LIVE and tool=="bell": end_tool()
 			"rush": toast("抢开成功   +%d 金币"%e.value,true,1.16)
-			"boss": toast(A.FOES[e.kind]+"现身！蓄力时用定点术法破招",true,1.59)
+			"boss": notice_time=0.
 			"leak":
 				if e.value>0: toast("灯塔受到攻击   -%d"%e.value,false,1.08)
 			"counter": notice_time=0.

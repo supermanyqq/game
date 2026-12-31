@@ -303,7 +303,10 @@ func overlay():
 		_:
 			if pop.begins_with("confirm_"): confirm_screen()
 	if notice_time>0.:
-		var p:=Vector2(mx,T+108. if scene=="battle" and pop=="" else D-44.)
+		var p:=Vector2(mx,D-44.)
+		if scene=="battle" and pop=="":
+			var boss:=game.lead_boss()
+			p.y=T+(108. if boss.is_empty() else (193. if boss.windup>0. else 151.))
 		plate(box(p,measure(notice,22)+56,48),Color("1a1e39f4"),19,SKY if notice_good else CORAL,2)
 		text(p,notice,22,CREAM,3)
 	if profile.last_error!=OK and scene!="title":

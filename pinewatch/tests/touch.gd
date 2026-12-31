@@ -200,5 +200,10 @@ func render():
 	print("Touch checks ",checks,", failed ",bad)
 	app.queue_free()
 	# Allow the audio thread to retire stopped voices before the engine exits.
-	await create_timer(maxf(.15,AudioServer.get_output_latency()*2.)).timeout
+	# A long last render can consume the timer in one frame. First let the
+	# queued scene removal run, then drain two mixer buffers across frames.
+	await process_frame
+	await process_frame
+	await create_timer(maxf(.2,AudioServer.get_output_latency()*2.)).timeout
+	await process_frame
 	quit(int(bad>0))
